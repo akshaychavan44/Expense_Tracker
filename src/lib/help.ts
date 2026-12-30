@@ -18,7 +18,7 @@ export const HELP: Record<HelpTopic, string[]> = {
   sale: [
     "To record a sale, tap the mic and say what you sold and the price.",
     "For example: sell jeans size 30, 400 rupees.",
-    "If you leave out the size or the price, I will ask you for it.",
+    "If you leave out the price, I use the selling price from Stock. If something is still missing, I will ask you for it.",
     "You can add the tag price: sell shirt 12, tag price 500, sold for 350.",
     "You can say several items together.",
     "Check it, then tap Save. To type instead, tap Add sale on the home screen.",
@@ -39,7 +39,7 @@ export const HELP: Record<HelpTopic, string[]> = {
     "Tap a supplier to see all bills, payments and the amount you owe.",
   ],
   stock: [
-    "To set the stock, open Stock and tap a size.",
+    "To set the stock or the selling price, open Stock and tap a size.",
     "Choose Counted, enter the pieces on the shelf, and tap Save.",
     "Use Damaged or Sent back to remove pieces. Sales and bills change the stock by themselves.",
   ],

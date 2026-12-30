@@ -6,6 +6,7 @@ import { createContext, useContext, useRef, useState, type ReactNode } from "rea
 import { addDays, today } from "@/lib/dates";
 import { addAnswer, missingFrom, questionFor, type Missing } from "@/lib/follow-up";
 import { askedHelp, HELP } from "@/lib/help";
+import { stockTotal } from "@/lib/stock-price";
 import { askedBook, askedSummary } from "@/lib/summary";
 import { fromDraft, isCertain, type Understood } from "@/lib/understood";
 import { bestVoiceDraft, type ItemDraft } from "@/lib/voice";
@@ -112,7 +113,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       speech.start((alternatives) => {
         if (turn.current !== mine) return;
         const words = `${text}, ${alternatives[0]}`;
-        const { item: next, missing: left } = addAnswer(item, missing, alternatives);
+        const { item: next, missing: left } = addAnswer(item, missing, alternatives, catalog.products);
         if ((left.size || left.price) && asked < MOST_QUESTIONS) ask(next, left, date, words, asked + 1);
         else finish(next, words);
       });
@@ -257,9 +258,10 @@ function Listening({
 
 function Review({ heard, onClose, onAgain, onPrice }: { heard: Heard; onClose: () => void; onAgain: () => void; onPrice: () => void }) {
   const router = useRouter();
+  const { products } = useCatalog();
   const { result } = heard;
   const single = result.type === "sales" && result.items.length === 1 ? result.items[0] : null;
-  const noPrice = single ? !single.amount : result.type === "payment" ? !result.amount : false;
+  const noPrice = single ? !single.amount && !stockTotal(products, single.product, single.size, single.quantity) : result.type === "payment" ? !result.amount : false;
   const openSupplier = (supplierId: string) => {
     onClose();
     router.push(`/suppliers/${supplierId}`);

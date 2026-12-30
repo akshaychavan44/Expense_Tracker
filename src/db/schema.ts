@@ -68,9 +68,14 @@ export const variants = pgTable(
       .references(() => products.id),
     /** Empty string means the product was entered without a size. */
     size: text("size").notNull().default(""),
+    /** Selling price of one piece. Null until the shopkeeper enters it. Past sales keep their own amount. */
+    price: money("price"),
     createdAt: createdAt(),
   },
-  (t) => [unique("product_variants_product_size").on(t.productId, t.size)],
+  (t) => [
+    unique("product_variants_product_size").on(t.productId, t.size),
+    check("product_variants_price", sql`${t.price} > 0`),
+  ],
 );
 
 export const suppliers = pgTable("suppliers", {

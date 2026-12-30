@@ -91,8 +91,11 @@ export const stockSchema = z.object({
   product: name("Enter the product name."),
   size,
   reason: z.enum(["count", "damaged", "returned"]),
-  quantity: z.number("Enter the number of pieces.").int("Enter a whole number of pieces.").min(0).max(100_000, "That quantity is too large."),
-}).refine((value) => value.reason === "count" || value.quantity > 0, {
+  /** Null changes only the price. */
+  quantity: z.number("Enter the number of pieces.").int("Enter a whole number of pieces.").min(0).max(100_000, "That quantity is too large.").nullable(),
+  /** Selling price of one piece. Left out: stays as it is. Empty: removed. */
+  price: z.union([z.literal("").transform(() => null), positiveAmount("Check the price.")]).optional(),
+}).refine((value) => (value.quantity === null ? value.reason === "count" && value.price !== undefined : value.reason === "count" || value.quantity > 0), {
   message: "Enter the number of pieces.",
   path: ["quantity"],
 });
