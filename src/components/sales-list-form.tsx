@@ -4,26 +4,34 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { formatDay } from "@/lib/dates";
 import { amountForInput, formatRupees, fromPaise, parseAmount, toPaise } from "@/lib/money";
+import { stockTotal } from "@/lib/stock-price";
 import type { ItemDraft } from "@/lib/voice";
+import { useCatalog } from "./catalog";
 import { newId, useSave } from "./client";
 import { AmountField, ProductField, QuantityField, SizeField } from "./fields";
 import { Button, ErrorNote } from "./ui";
 
 /** Several sales spoken in one sentence, checked together and saved together. */
 export function SalesListForm({ items, date, onSaved }: { items: ItemDraft[]; date: string; onSaved: () => void }) {
-  const [lines, setLines] = useState(() =>
+  const { products } = useCatalog();
+  const [entered, setLines] = useState(() =>
     items.map((item) => ({
       id: newId(),
       product: item.product,
       size: item.size,
       quantity: String(item.quantity),
-      amount: item.amount ? amountForInput(item.amount) : "",
+      // Null follows the price in Stock, until an amount is typed or was spoken.
+      typedAmount: item.amount ? amountForInput(item.amount) : null,
       tagPrice: item.tagPrice ? amountForInput(item.tagPrice) : "",
       heard: item.productMatch === "guess" ? item.product : null,
     })),
   );
+  const lines = entered.map((line) => {
+    const fromStock = line.typedAmount === null ? stockTotal(products, line.product, line.size, Number(line.quantity)) : null;
+    return { ...line, fromStock: fromStock !== null, amount: line.typedAmount ?? (fromStock ? amountForInput(fromStock) : "") };
+  });
   const { save, saving, error, setError } = useSave(onSaved);
-  type Line = (typeof lines)[number];
+  type Line = (typeof entered)[number];
   const change = (id: string, update: Partial<Line>) => {
     setError(null);
     setLines((all) => all.map((line) => (line.id === id ? { ...line, ...update } : line)));
@@ -57,7 +65,7 @@ export function SalesListForm({ items, date, onSaved }: { items: ItemDraft[]; da
             <div className="flex items-center justify-between">
               <h3 className="font-semibold">Item {index + 1}</h3>
               {lines.length > 1 && (
-                <button type="button" aria-label={`Remove item ${index + 1}`} onClick={() => setLines(lines.filter((item) => item.id !== line.id))} className="-m-2 grid size-12 place-items-center rounded-full text-danger hover:bg-danger/8">
+                <button type="button" aria-label={`Remove item ${index + 1}`} onClick={() => setLines(entered.filter((item) => item.id !== line.id))} className="-m-2 grid size-12 place-items-center rounded-full text-danger hover:bg-danger/8">
                   <Trash2 aria-hidden size={20} strokeWidth={1.75} />
                 </button>
               )}
@@ -69,7 +77,7 @@ export function SalesListForm({ items, date, onSaved }: { items: ItemDraft[]; da
             </div>
             <div className="grid grid-cols-2 items-start gap-3">
               <AmountField label="Tag (optional)" value={line.tagPrice} onChange={(tagPrice) => change(line.id, { tagPrice })} invalid={invalid("tagPrice")} />
-              <AmountField label={line.amount ? "Paid" : "How much?"} value={line.amount} onChange={(amount) => change(line.id, { amount })} invalid={invalid("amount")} />
+              <AmountField label={line.amount ? "Paid" : "How much?"} value={line.amount} onChange={(typedAmount) => change(line.id, { typedAmount })} invalid={invalid("amount")} hint={line.fromStock ? "From the Stock price" : undefined} />
             </div>
           </section>
         );

@@ -176,6 +176,42 @@ describe("stock", () => {
   });
 });
 
+describe("selling price", () => {
+  it("is kept per size, and only changes when it is entered", async () => {
+    await adjustStock(count(5, { price: "400" }));
+    await adjustStock(count(3, { size: "32" }));
+    await adjustStock(count(4));
+    expect(await stockOf("Jeans", "30")).toMatchObject({ quantity: 4, price: "400.00" });
+    expect(await stockOf("Jeans", "32")).toMatchObject({ quantity: 3, price: null });
+  });
+
+  it("changes or clears without a count, and leaves past sales alone", async () => {
+    await adjustStock(count(5, { price: "400" }));
+    await createSale(sale());
+    const only = (price: string) => stockSchema.parse({ id: randomUUID(), product: "Jeans", size: "30", reason: "count", quantity: null, price });
+    await adjustStock(only("450.50"));
+    expect(await stockOf("Jeans", "30")).toMatchObject({ quantity: 4, price: "450.50" });
+    expect((await getSalesDay(today())).dayTotal).toBe("400.00");
+    await adjustStock(only(""));
+    expect(await stockOf("Jeans", "30")).toMatchObject({ quantity: 4, price: null });
+  });
+
+  it("refuses a wrong price, and an entry that changes nothing", () => {
+    const parse = (extra: object) => stockSchema.safeParse({ id: randomUUID(), product: "Jeans", size: "30", reason: "count", quantity: null, ...extra }).success;
+    expect(parse({ price: "400" })).toBe(true);
+    expect(parse({})).toBe(false);
+    expect(parse({ price: "0" })).toBe(false);
+    expect(parse({ reason: "damaged", price: "400" })).toBe(false);
+  });
+
+  it("goes away with a removed stock item", async () => {
+    await adjustStock(count(5, { price: "400" }));
+    await removeStockItem("Jeans", "30");
+    await adjustStock(count(5));
+    expect(await stockOf("Jeans", "30")).toMatchObject({ price: null });
+  });
+});
+
 it("lists what was sold with the pieces left", async () => {
   await adjustStock(count(10));
   await createSale(sale({ quantity: 2, amount: "750" }));

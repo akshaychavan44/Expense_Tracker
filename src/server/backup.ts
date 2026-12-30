@@ -35,7 +35,7 @@ const backupSchema = z.object({
   app: z.literal(APP),
   version: z.literal(VERSION),
   products: z.array(z.object({ id, name: z.string(), nameKey: z.string().min(1), createdAt: when })),
-  variants: z.array(z.object({ id, productId: id, size: z.string(), createdAt: when })),
+  variants: z.array(z.object({ id, productId: id, size: z.string(), price: money.nullable().default(null), createdAt: when })),
   suppliers: z.array(
     z.object({
       id,
@@ -45,7 +45,7 @@ const backupSchema = z.object({
       openingBalance: money,
       createdAt: when,
       updatedAt: when,
-      // Files made before suppliers could be deleted, or tag prices noted, lack these.
+      // Files made before suppliers could be deleted, or prices noted, lack these.
       deletedAt: when.nullable().default(null),
     }),
   ),

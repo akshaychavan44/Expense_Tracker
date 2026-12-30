@@ -2,11 +2,12 @@
 
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { amountForInput, formatRupees } from "@/lib/money";
 import { cleanSize, nameKey } from "@/lib/names";
 import type { CatalogSize } from "@/server/catalog";
 import { useCatalog } from "./catalog";
 import { newId, useSave } from "./client";
-import { ProductField, SizeField } from "./fields";
+import { AmountField, ProductField, SizeField } from "./fields";
 import { pieces, withSize } from "./rows";
 import { Button, Empty, ErrorNote, Field, inputClass, PageHeader, Sheet } from "./ui";
 
@@ -51,13 +52,14 @@ export function StockList() {
                 <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                   {product.sizes.map((size) => (
                     <li key={size.size}>
-                      <button type="button" onClick={() => setTarget({ product: product.name, size: size.size, isNew: false })} className="flex min-h-18 w-full flex-col items-center justify-center rounded-xl px-1 ring-1 ring-line ring-inset hover:bg-sky-tint active:bg-sky-tint">
+                      <button type="button" onClick={() => setTarget({ product: product.name, size: size.size, isNew: false })} className="flex min-h-24 w-full flex-col items-center justify-center rounded-xl px-1 ring-1 ring-line ring-inset hover:bg-sky-tint active:bg-sky-tint">
                         <span className="text-muted">{size.size || "No size"}</span>
                         {known(size) ? (
                           <span className={`money text-xl leading-tight ${size.quantity === 0 ? "text-danger" : ""}`}>{size.quantity === 0 ? "Finished" : size.quantity}</span>
                         ) : (
                           <span className="leading-tight font-medium text-purchase">{size.tracked ? "Count again" : "Not counted"}</span>
                         )}
+                        <span className={size.price ? "font-medium" : "text-sm text-muted"}>{size.price ? formatRupees(size.price) : "Add price"}</span>
                       </button>
                     </li>
                   ))}
@@ -86,9 +88,12 @@ function StockSheet({ target, onClose }: { target: Target; onClose: () => void }
   const [size, setSize] = useState(target.size);
   const [reason, setReason] = useState<(typeof REASONS)[number]["reason"]>("count");
   const [quantity, setQuantity] = useState("");
+  // Null until it is changed, so the saved price is shown and stays as it is.
+  const [typedPrice, setTypedPrice] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
   const { save, saving, error, setError } = useSave(onClose);
   const stock = products.find((item) => nameKey(item.name) === nameKey(product))?.sizes.find((item) => item.size === cleanSize(size));
+  const price = typedPrice ?? (stock?.price ? amountForInput(stock.price) : "");
   const title = target.isNew ? "Add to stock" : withSize(target.product, target.size);
   return (
     <Sheet label={title} onClose={onClose}>
@@ -100,7 +105,9 @@ function StockSheet({ target, onClose }: { target: Target; onClose: () => void }
         className="mt-5 space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
-          save({ method: "POST", url: "/api/stock", body: { id, product, size, reason, quantity: quantity === "" ? null : Number(quantity) }, saved: "Stock updated" });
+          const pricing = reason === "count" && typedPrice !== null;
+          if (quantity === "" && (target.isNew || !pricing)) return setError({ code: "invalid", message: "Enter the number of pieces.", field: "quantity" });
+          save({ method: "POST", url: "/api/stock", body: { id, product, size, reason, quantity: quantity === "" ? null : Number(quantity), price: pricing ? price : undefined }, saved: "Stock updated" });
         }}
       >
         {target.isNew ? (
@@ -122,6 +129,9 @@ function StockSheet({ target, onClose }: { target: Target; onClose: () => void }
             <input id={fieldId} value={quantity} inputMode="numeric" maxLength={6} autoComplete="off" placeholder="0" aria-invalid={error?.field === "quantity" || undefined} onChange={(event) => setQuantity(event.target.value.replace(/\D/g, ""))} className={`${inputClass} money min-h-18 text-4xl`} />
           )}
         </Field>
+        {reason === "count" && (
+          <AmountField label="Selling price per piece" value={price} onChange={setTypedPrice} invalid={error?.field === "price"} hint={target.isNew ? "Filled in for you when you sell it." : "To change only the price, leave the pieces empty."} />
+        )}
         {error && <ErrorNote>{error.message}</ErrorNote>}
         <div className="grid grid-cols-2 gap-3">
           <Button look="quiet" onClick={onClose}>Cancel</Button>

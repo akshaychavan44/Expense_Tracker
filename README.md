@@ -31,6 +31,8 @@ outside this project, because OneDrive syncing would damage a running database.
   `supplier_balances` view works it out, so edits and deletes always correct it.
 - **Stock of a size** = bought - sold + adjustments, from the `variant_stock` view. A size shows
   "Not counted" until it is bought or counted in the app.
+- **Selling price of a size** is entered in Stock and fills in the amount of a sale when no price was
+  typed or spoken. Each sale keeps its own amount, so a new price never changes past sales.
 - A bill is marked paid by applying payments to the old balance first, then to the oldest bill.
 - Paying more than is owed needs a confirmation and becomes an advance.
 - Saying "today summary" lists what was sold and the pieces left now, and reads it aloud.

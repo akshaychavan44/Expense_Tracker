@@ -15,6 +15,9 @@ export async function adjustStock(input: StockInput): Promise<void> {
       .where(eq(inventoryAdjustments.id, input.id));
     if (repeat) return;
 
+    if (input.price !== undefined) await tx.update(variants).set({ price: input.price }).where(eq(variants.id, variantId));
+    if (input.quantity === null) return;
+
     let quantityChange = -input.quantity;
     if (input.reason === "count") {
       const [stock] = await tx.select().from(variantStock).where(eq(variantStock.variantId, variantId));

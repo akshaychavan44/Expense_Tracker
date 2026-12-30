@@ -6,8 +6,8 @@ const item = (extra: Partial<ItemDraft> = {}): ItemDraft =>
   ({ product: "Jeans", productMatch: "exact", size: "", quantity: 3, amount: null, tagPrice: null, ...extra });
 const both = { size: true, price: true };
 const products = [
-  { name: "Jeans", sizes: [{ size: "30" }, { size: "32" }] },
-  { name: "Towel", sizes: [{ size: "" }] },
+  { name: "Jeans", sizes: [{ size: "30", price: null }, { size: "32", price: null }] },
+  { name: "Towel", sizes: [{ size: "", price: null }] },
 ];
 
 it("asks only for what is missing", () => {
@@ -57,5 +57,29 @@ describe("understanding the answer", () => {
 
   it("changes nothing when the answer is not understood", () => {
     expect(addAnswer(item(), both, ["hello there"])).toEqual({ item: item(), missing: both });
+  });
+});
+
+describe("with prices in Stock", () => {
+  const priced = [{ name: "Jeans", sizes: [{ size: "30", price: "400.00" }, { size: "32", price: "450.00" }] }];
+  const some = [{ name: "Jeans", sizes: [{ size: "30", price: "400.00" }, { size: "32", price: null }] }];
+  const onlySize = { size: true, price: false };
+  const nothing = { size: false, price: false };
+
+  it("does not ask for a price that is known", () => {
+    expect(missingFrom(item({ size: "30" }), some)).toEqual(nothing);
+    expect(missingFrom(item({ size: "32" }), some)).toEqual({ size: false, price: true });
+    expect(missingFrom(item(), priced)).toEqual(onlySize);
+    expect(missingFrom(item(), some)).toEqual(both);
+  });
+
+  it("asks for the price after all when the size turns out to have none", () => {
+    expect(addAnswer(item(), onlySize, ["32"], priced).missing).toEqual(nothing);
+    expect(addAnswer(item(), onlySize, ["34"], priced)).toMatchObject({ item: { size: "34", amount: null }, missing: { size: false, price: true } });
+    expect(addAnswer(item(), both, ["size 30"], some)).toMatchObject({ item: { size: "30", amount: null }, missing: nothing });
+  });
+
+  it.each(["size 30, 350 rupees", "30 350 rupees", "size 30 for 350", "30 350"])("keeps a price said with the size: %s", (answer) => {
+    expect(addAnswer(item({ quantity: 1 }), onlySize, [answer], priced).item).toMatchObject({ size: "30", amount: "350.00" });
   });
 });

@@ -68,10 +68,11 @@ export async function getSheets(): Promise<Sheet[]> {
     },
     {
       name: "Stock",
-      columns: [["Product", 28], ["Size", 12], ["Pieces left", 14]],
+      columns: [["Product", 28], ["Size", 12], ["Pieces left", 14], ["Price", 12]],
       rows: products
         .flatMap((product) => product.sizes.map((size): Cell[] => [
           product.name, size.size, size.tracked && size.quantity >= 0 ? size.quantity : "Not counted",
+          size.price === null ? null : Number(size.price),
         ]))
         .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
     },
