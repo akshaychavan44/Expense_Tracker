@@ -48,7 +48,7 @@ The browser turns speech into text. Simple, clear sentences are read by `src/lib
 phone. Anything else goes to Gemini (`GEMINI_API_KEY`) as text, with the product and supplier names.
 Gemini only sorts words into fields or picks a question; all sums come from the database, and a price
 that was not spoken is dropped. If Gemini fails, the phone's own reading is used. Each live build
-prints a "Gemini check" with made-up sentences.
+prints a "Gemini check" with two made-up sentences, to save the Gemini limit for the shop.
 
 ## Backup
 
