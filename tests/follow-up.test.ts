@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { addAnswer, missingFrom, questionFor } from "@/lib/follow-up";
-import type { ItemDraft } from "@/lib/voice";
+import { addAnswer, missingFrom, questionFor, readBack, saleStep, stockStep, type Step } from "@/lib/follow-up";
+import { english, translator } from "@/lib/language";
+import { allInEnglish } from "@/lib/marathi";
+import type { ItemDraft, StockDraft } from "@/lib/voice";
 
 const item = (extra: Partial<ItemDraft> = {}): ItemDraft =>
   ({ product: "Jeans", productMatch: "exact", size: "", quantity: 3, amount: null, tagPrice: null, ...extra });
@@ -16,8 +18,8 @@ it("asks only for what is missing", () => {
   expect(missingFrom(item({ amount: "400.00" }), products)).toEqual({ size: true, price: false });
   expect(missingFrom(item({ product: "Towel" }), products)).toEqual({ size: false, price: true });
   expect(missingFrom(item({ product: "Frock" }), products)).toEqual(both);
-  expect(questionFor(item(), both)).toBe("3 Jeans. Please also tell me the size and the total price for all 3.");
-  expect(questionFor(item({ quantity: 1 }), { size: false, price: true })).toBe("1 Jeans. Please also tell me the price.");
+  expect(questionFor(item(), both)).toEqual(["3 Jeans.", "Please say the size and the total price for all 3."]);
+  expect(questionFor(item({ quantity: 1 }), { size: false, price: true })).toEqual(["1 Jeans.", "Please say the price."]);
 });
 
 describe("understanding the answer", () => {
@@ -81,5 +83,44 @@ describe("with prices in Stock", () => {
 
   it.each(["size 30, 350 rupees", "30 350 rupees", "size 30 for 350", "30 350"])("keeps a price said with the size: %s", (answer) => {
     expect(addAnswer(item({ quantity: 1 }), onlySize, [answer], priced).item).toMatchObject({ size: "30", amount: "350.00" });
+  });
+});
+
+describe("the whole conversation", () => {
+  const size = (name: string, quantity: number, price: string | null) => ({ size: name, quantity, price, tracked: true });
+  const shop = [{ name: "Jeans", sizes: [size("30", 5, "400.00"), size("32", 3, "450.00"), size("34", 0, null)] }];
+  const answer = (step: Step | Step["result"], ...said: string[]) => (step as Step).answer(allInEnglish(said));
+
+  it("asks for the size of a sale and says what remains", () => {
+    const step = saleStep(item({ quantity: 2 }), "2026-12-30", shop, english) as Step;
+    // Size 34 has no price in Stock, so the price is asked for as well.
+    expect(step.question).toEqual(["2 Jeans.", "Please say the size and the total price for all 2.", "Remaining in stock:", "size 30, 5 left.", "size 32, 3 left."]);
+    const done = answer(step, "30");
+    expect(done).toMatchObject({ type: "sales", items: [{ size: "30", quantity: 2 }] });
+    expect(readBack(done as Step["result"], shop, english)).toEqual(["Sale: 2 Jeans, size 30, 800 rupees.", "3 will be left in stock.", "Check it, then tap Save."]);
+  });
+
+  it("does the same in Marathi", () => {
+    const t = translator("mr");
+    const step = saleStep(item({ quantity: 2, amount: "800.00" }), "2026-12-30", shop, t) as Step;
+    expect(step.question.join(" ")).toBe("2 Jeans. कृपया साइज सांगा. स्टॉकमध्ये शिल्लक: साइज 30, 5 शिल्लक. साइज 32, 3 शिल्लक.");
+    expect(answer(step, "साइज तीस")).toMatchObject({ type: "sales", items: [{ size: "30" }] });
+    expect(answer(step, "बत्तीस")).toMatchObject({ type: "sales", items: [{ size: "32" }] });
+  });
+
+  it("asks for each missing detail of new stock", () => {
+    const draft: StockDraft = { product: "Jeans", productMatch: "exact", size: "", quantity: null, price: null };
+    const first = stockStep(draft, shop, english) as Step;
+    expect(first.question[1]).toBe("Please say the size.");
+    const second = answer(first, "34") as Step;
+    expect(second.question).toEqual(["Add to stock: Jeans, size 34.", "How many pieces?"]);
+    const third = answer(second, "दहा") as Step;
+    expect(third.question[1]).toBe("What is the selling price of one piece?");
+    const done = answer(third, "साडेचारशे");
+    expect(done).toEqual({ type: "stock", items: [{ ...draft, size: "34", quantity: 10, price: "450.00" }] });
+    expect(readBack(done as Step["result"], shop, english)).toContain("10 will be in stock.");
+    // A price already in Stock is not asked for, and an unclear one is left to the form.
+    expect(answer(first, "size 30 10 pieces")).toMatchObject({ type: "stock", items: [{ size: "30", quantity: 10, price: null }] });
+    expect(answer(third, "hello")).toMatchObject({ type: "stock", items: [{ price: null }] });
   });
 });

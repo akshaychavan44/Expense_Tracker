@@ -7,6 +7,7 @@ import { nameKey } from "@/lib/names";
 import { useCatalog } from "./catalog";
 import { newId, useSave } from "./client";
 import { AmountField, DateField, MethodField, SupplierField } from "./fields";
+import { useTranslate } from "./language";
 import type { Method } from "./method-names";
 import { AdvanceQuestion, Button, ErrorNote } from "./ui";
 
@@ -23,6 +24,7 @@ export function PaymentForm({
   checkSupplier?: boolean;
   onSaved: (supplierId: string) => void;
 }) {
+  const t = useTranslate();
   const { suppliers } = useCatalog();
   const [id] = useState(newId);
   const [supplier, setSupplier] = useState(initial?.supplier ?? "");
@@ -44,7 +46,7 @@ export function PaymentForm({
           method: paymentId ? "PUT" : "POST",
           url: paymentId ? `/api/payments/${paymentId}` : "/api/payments",
           body: { id: paymentId ?? id, supplierId: known?.id ?? "", amount, method, date },
-          saved: `Payment saved${parsed ? `: ${formatRupees(parsed)}` : ""}`,
+          saved: `${t("Payment saved")}${parsed ? `: ${formatRupees(parsed)}` : ""}`,
         });
       }}
       className="space-y-6"
@@ -54,7 +56,7 @@ export function PaymentForm({
         <AmountField large label="Amount paid" value={amount} onChange={setAmount} invalid={error?.field === "amount"} />
         {owed && !paymentId && (
           <button type="button" onClick={() => setAmount(amountForInput(owed))} className="mt-2 min-h-11 rounded-xl bg-sky px-4 font-semibold text-ink hover:bg-sky-deep active:bg-sky-deep">
-            Pay all {formatRupees(owed)}
+            {t("Pay all {amount}", { amount: formatRupees(owed) })}
           </button>
         )}
       </div>

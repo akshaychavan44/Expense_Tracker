@@ -3,7 +3,9 @@
 import { Download, FileSpreadsheet, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
+import type { Translate } from "@/lib/language";
 import type { Restored } from "@/server/backup";
+import { useTranslate } from "./language";
 import { useToast } from "./toast";
 import { Button, Confirm, ErrorNote } from "./ui";
 
@@ -31,6 +33,7 @@ function saveFile(file: Blob, name: string) {
 }
 
 function DownloadButton({ url, look, saved, children }: { url: string; look: "main" | "quiet"; saved: string; children: ReactNode }) {
+  const t = useTranslate();
   const router = useRouter();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -45,7 +48,7 @@ function DownloadButton({ url, look, saved, children }: { url: string; look: "ma
         throw new Error(NO_CONNECTION);
       });
       saveFile(file, name);
-      toast(saved);
+      toast(t(saved));
       router.refresh();
     } catch (problem) {
       setError((problem as Error).message);
@@ -76,17 +79,18 @@ export function ExcelButton() {
   );
 }
 
-function resultText({ sales, purchases, payments }: Restored) {
-  if (sales + purchases + payments === 0) return "Nothing was missing. All entries in this file are already here.";
-  const part = (count: number, one: string, many: string) => (count ? [`${count} ${count === 1 ? one : many}`] : []);
+function resultText({ sales, purchases, payments }: Restored, t: Translate) {
+  if (sales + purchases + payments === 0) return t("Nothing was missing. All entries in this file are already here.");
+  const part = (count: number, one: string, many: string) => (count ? [t(`{n} ${count === 1 ? one : many}`, { n: count })] : []);
   const parts = [...part(sales, "sale", "sales"), ...part(purchases, "bill", "bills"), ...part(payments, "payment", "payments")];
-  return `Added back ${parts.join(", ")}.`;
+  return t("Added back {list}.", { list: parts.join(", ") });
 }
 
 /** The result appears at the end of the page, where the bottom menu could cover it. */
 const showInView = (element: HTMLElement | null) => element?.scrollIntoView({ block: "center" });
 
 export function RestoreButton() {
+  const t = useTranslate();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -99,7 +103,7 @@ export function RestoreButton() {
     setError("");
     setResult("");
     try {
-      setResult(resultText(await (await post("/api/restore", file!)).json()));
+      setResult(resultText(await (await post("/api/restore", file!)).json(), t));
       router.refresh();
     } catch (problem) {
       setError((problem as Error).message);
@@ -113,7 +117,7 @@ export function RestoreButton() {
       <input
         ref={input}
         type="file"
-        aria-label="Backup file"
+        aria-label={t("Backup file")}
         className="hidden"
         onChange={(event) => {
           setFile(event.target.files?.[0] ?? null);
@@ -131,7 +135,7 @@ export function RestoreButton() {
       {result && <p ref={showInView} role="status" className="rounded-xl bg-sale-tint px-4 py-3 font-medium text-sale">{result}</p>}
       {file && (
         <Confirm title="Add back missing entries?" action="Restore" look="main" busy={busy} onConfirm={restore} onClose={() => !busy && setFile(null)}>
-          <p className="break-words">From {file.name}. Entries already in the app stay as they are.</p>
+          <p className="break-words">{t("From {name}. Entries already in the app stay as they are.", { name: file.name })}</p>
         </Confirm>
       )}
     </div>

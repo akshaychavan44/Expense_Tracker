@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { formatRupees } from "@/lib/money";
 import type { SaleRow } from "@/server/sales";
+import { Say } from "./language";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "./ui/table";
 
 const plain = (amount: string) => formatRupees(amount).replace("₹", "");
@@ -12,21 +13,21 @@ export function CashMemo({ day, sales, total }: { day: string; sales: SaleRow[];
   const pieces = sales.reduce((sum, sale) => sum + sale.quantity, 0);
   return (
     <div className={`overflow-hidden rounded-md border-2 border-memo-blue/60 bg-white shadow-[0_1px_2px_rgb(27_29_41/0.08),0_14px_30px_-18px_rgb(27_29_41/0.35)]`}>
-      <div className="bg-memo-tint px-3 py-1.5 text-center text-lg font-bold tracking-wide text-memo-pink">CASH MEMO</div>
+      <div className="bg-memo-tint px-3 py-1.5 text-center text-lg font-bold tracking-wide text-memo-pink"><Say>CASH MEMO</Say></div>
       <div className={`flex items-center justify-between border-y ${line} px-3 py-2.5`}>
         <span className="text-xl font-semibold">Khade Khata</span>
         <span>
-          <span className="font-semibold text-memo-pink">Date: </span>
+          <span className="font-semibold text-memo-pink"><Say>Date</Say>: </span>
           <time dateTime={day} className="money text-lg">{`${Number(date)}/${Number(month)}/${year.slice(2)}`}</time>
         </span>
       </div>
       <Table className="table-fixed">
         <TableHeader className="bg-memo-tint text-memo-pink">
           <TableRow className={`border-b ${line}`}>
-            <TableHead className="w-12 text-center">Qty</TableHead>
-            <TableHead className={`border-x ${line}`}>Particular</TableHead>
-            <TableHead className={`w-[4.25rem] border-r ${line} text-right`}>Rate</TableHead>
-            <TableHead className="w-[5.5rem] text-right">Amount</TableHead>
+            <TableHead className="w-12 text-center"><Say>Qty</Say></TableHead>
+            <TableHead className={`border-x ${line}`}><Say>Particular</Say></TableHead>
+            <TableHead className={`w-[4.25rem] border-r ${line} text-right`}><Say>Rate</Say></TableHead>
+            <TableHead className="w-[5.5rem] text-right"><Say>Amount</Say></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -37,7 +38,7 @@ export function CashMemo({ day, sales, total }: { day: string; sales: SaleRow[];
                 {/* The link covers the whole row, so the row is as easy to tap as a button. */}
                 <Link href={`/sales/${sale.id}`} className="after:absolute after:inset-0">
                   {sale.product} {sale.size}
-                  <span className="sr-only">, edit or delete</span>
+                  <span className="sr-only">, <Say>edit or delete</Say></span>
                 </Link>
               </TableCell>
               <TableCell className={`border-r ${line} text-right text-muted tabular-nums`}>{sale.tagPrice ? plain(sale.tagPrice) : "–"}</TableCell>
@@ -46,7 +47,7 @@ export function CashMemo({ day, sales, total }: { day: string; sales: SaleRow[];
           ))}
           {sales.length === 0 && (
             <TableRow className={`border-b ${line}`}>
-              <TableCell colSpan={4} className="py-10 text-center text-muted">Nothing sold on this day.</TableCell>
+              <TableCell colSpan={4} className="py-10 text-center text-muted"><Say>Nothing sold on this day.</Say></TableCell>
             </TableRow>
           )}
         </TableBody>
@@ -55,7 +56,7 @@ export function CashMemo({ day, sales, total }: { day: string; sales: SaleRow[];
             <TableCell className="text-center text-lg font-semibold">{pieces}</TableCell>
             <TableCell colSpan={3}>
               <span className="flex items-baseline justify-between">
-                <span className="text-lg font-bold text-memo-pink">Total</span>
+                <span className="text-lg font-bold text-memo-pink"><Say>Total</Say></span>
                 <span className="money text-2xl">{formatRupees(total)}</span>
               </span>
             </TableCell>

@@ -23,11 +23,19 @@ export type SupplierDraft = {
   supplierMatch: "exact" | "guess" | "new" | "none";
 };
 
+/** Pieces to add to what is on the shelf. The price is what one piece sells for. */
+export type StockDraft = Pick<ItemDraft, "product" | "productMatch" | "size"> & { quantity: number | null; price: string | null };
+
 export type VoiceDraft =
   | ({ type: "sale" } & ItemDraft)
+  | ({ type: "stock" } & StockDraft)
   | ({ type: "purchase"; billNumber: string; paidNow: string | null; method: Method | null } & ItemDraft &
       SupplierDraft)
   | ({ type: "payment"; amount: string | null; method: Method | null } & SupplierDraft);
+
+/** Which mic was tapped. Each records only its own kind of entry, whatever words are used. */
+export const PURPOSES = ["sale", "stock", "supplier", "ask"] as const;
+export type Purpose = (typeof PURPOSES)[number];
 
 export type VoiceCatalog = { products: readonly Named[]; suppliers: readonly Named[] };
 
@@ -150,6 +158,9 @@ const SALE = /\b(sell|sells|sold|sale|sales|selling)\b/;
 const PURCHASE = /\b(bought|buy|buying|purchase|purchased|purchases|received)\b/;
 const PAYMENT = /\b(paid|pay|paying|payment|gave|give|given)\b/;
 
+const ADDING = /\b(add|put|fill|insert)\b/;
+const NOT_ADDING = /\b(how|what|which|left|remaining|suppliers?|money)\b/;
+
 const NUM = "(\\d+(?:\\.\\d{1,2})?)";
 const METHODS: [Method, RegExp][] = [
   ["upi", /\b(?:by |through |on |via )?(?:upi|u p i|g ?pay|google pay|phone ?pe|phone pay|pay ?tm|online)\b/],
@@ -160,22 +171,32 @@ const FILLER = new Set(
   ("sell sells sold sale sales selling bought buy buying purchase purchased purchases received paid pay " +
     "paying payment gave give given of for at the a an to from by in with and please rupee rupees rs cur " +
     "piece pieces pcs pc nos unit units item items pair pairs each per total price amount quantity qty " +
-    "size rate only add new entry record bill number no i we have today money")
+    "size rate only add put fill insert stock inventory new entry record bill number no i we have today money")
     .split(" "),
 );
 
 /** The largest size seen on a garment label. A lone number above this is a price. */
 const LARGEST_SIZE = 90;
 
-export function parseVoice(raw: string, catalog: VoiceCatalog): VoiceDraft | null {
+/** The kind of entry, from the mic that was tapped or else from the words. */
+function typeOf(text: string, purpose?: Purpose): VoiceDraft["type"] {
+  if (purpose === "sale" || purpose === "stock") return purpose;
+  if (PURCHASE.test(text)) return "purchase";
+  if (purpose === "supplier") return PAYMENT.test(text) ? "payment" : "purchase";
+  if (SALE.test(text)) return "sale";
+  if (PAYMENT.test(text)) return "payment";
+  return ADDING.test(text) && !NOT_ADDING.test(text) ? "stock" : "sale";
+}
+
+export function parseVoice(raw: string, catalog: VoiceCatalog, purpose?: Purpose): VoiceDraft | null {
   let text = normalise(raw);
   if (!text) return null;
   // "Cell jeans" and "sail jeans" are how "sell jeans" is often heard.
   text = text.replace(/^(cell|sail|sel|cel)\b/, "sell");
 
-  const type = PURCHASE.test(text) ? "purchase" : !SALE.test(text) && PAYMENT.test(text) ? "payment" : "sale";
+  const type = typeOf(text, purpose);
 
-  const suppliers = protectNames(text, type === "sale" ? [] : catalog.suppliers, "s");
+  const suppliers = protectNames(text, type === "sale" || type === "stock" ? [] : catalog.suppliers, "s");
   const products = protectNames(suppliers.text, type === "payment" ? [] : catalog.products, "p");
   text = numbersToDigits(products.text);
 
@@ -279,7 +300,9 @@ export function parseVoice(raw: string, catalog: VoiceCatalog): VoiceDraft | nul
   if (rate && amount === null) each ??= rate;
   const tagPrice = tag ?? (rate && !supplier && each !== rate ? rate : null);
 
-  quantity = quantity && quantity > 0 ? quantity : 1;
+  const counted = quantity && quantity > 0 ? quantity : null;
+  quantity = counted ?? 1;
+  const unitPrice = each?.[0] ?? amount;
   if (each) {
     const unit = parseAmount(each[0]);
     if (unit) amount = fromPaise(toPaise(unit) * quantity);
@@ -295,6 +318,9 @@ export function parseVoice(raw: string, catalog: VoiceCatalog): VoiceDraft | nul
     amount: toAmount(amount),
     tagPrice: toAmount(tagPrice?.[0] ?? null),
   };
+  if (type === "stock") {
+    return { type, product: item.product, productMatch: item.productMatch, size: item.size, quantity: counted, price: toAmount(unitPrice ?? tagPrice?.[0] ?? null) };
+  }
   if (!supplier) return { type: "sale", ...item };
   return { type: "purchase", ...item, ...supplier, billNumber, paidNow, method };
 }
@@ -312,14 +338,15 @@ export function spokenNumbers(alternatives: readonly string[]): Set<number> {
 export function bestVoiceDraft(
   alternatives: readonly string[],
   catalog: VoiceCatalog,
+  purpose?: Purpose,
 ): { text: string; draft: VoiceDraft } | null {
   let best: { text: string; draft: VoiceDraft; score: number } | null = null;
   for (const text of alternatives) {
-    const draft = parseVoice(text, catalog);
+    const draft = parseVoice(text, catalog, purpose);
     if (!draft) continue;
-    let score = draft.amount ? 1 : 0;
+    let score = (draft.type === "stock" ? draft.quantity : draft.amount) ? 1 : 0;
     if (draft.type !== "payment") score += { exact: 3, guess: 1, new: 0, none: -3 }[draft.productMatch];
-    if (draft.type !== "sale") score += { exact: 3, guess: 1, new: 0, none: -1 }[draft.supplierMatch];
+    if (draft.type !== "sale" && draft.type !== "stock") score += { exact: 3, guess: 1, new: 0, none: -1 }[draft.supplierMatch];
     if (!best || score > best.score) best = { text, draft, score };
   }
   return best && { text: best.text, draft: best.draft };

@@ -5,11 +5,13 @@ import { useState } from "react";
 import { amountForInput } from "@/lib/money";
 import { useSave } from "./client";
 import { AmountField } from "./fields";
+import { useTranslate } from "./language";
 import { Button, ErrorNote, Field, inputClass } from "./ui";
 
 type Values = { id: string; name: string; phone: string; openingBalance: string };
 
 export function SupplierForm({ supplier }: { supplier?: Values }) {
+  const t = useTranslate();
   const router = useRouter();
   const [name, setName] = useState(supplier?.name ?? "");
   const [phone, setPhone] = useState(supplier?.phone ?? "");
@@ -26,7 +28,7 @@ export function SupplierForm({ supplier }: { supplier?: Values }) {
           method: supplier ? "PUT" : "POST",
           url: supplier ? `/api/suppliers/${supplier.id}` : "/api/suppliers",
           body: { name, phone, openingBalance: openingBalance || "0" },
-          saved: `Saved: ${name.trim()}`,
+          saved: t("Saved: {what}", { what: name.trim() }),
         });
       }}
     >

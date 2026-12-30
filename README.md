@@ -1,7 +1,7 @@
 # Khade Khata
 
 A phone-first khatabook for a kids' clothing shop: sales, supplier bills, payments, balances and
-stock by size. Entries can be spoken in English or typed.
+stock by size. The app works in English and Marathi, and entries can be spoken or typed.
 
 ## Run it on this computer
 
@@ -39,6 +39,10 @@ outside this project, because OneDrive syncing would damage a running database.
 - Deleted entries are hidden and left out of totals, but stay in the database (`deleted_at`).
 
 ## Voice
+
+Each mic records one kind of entry: a sale, new stock, a supplier's bill or payment, or a question. The
+mic decides the kind, not the words. In Marathi, `src/lib/marathi.ts` first rewrites the sentence in
+English words. The app asks aloud for a missing size, price or number of pieces, and says what is left.
 
 The browser turns speech into text. Simple, clear sentences are read by `src/lib/voice.ts` on the
 phone. Anything else goes to Gemini (`GEMINI_API_KEY`) as text, with the product and supplier names.

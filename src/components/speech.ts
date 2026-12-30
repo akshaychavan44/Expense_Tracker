@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SPEECH_CODES } from "@/lib/language";
+import { useTranslate } from "./language";
 
 // The browser's speech recognition. TypeScript does not ship types for it yet.
 type SpeechAlternative = { transcript: string };
@@ -29,6 +31,7 @@ const UNCLEAR = "That was not clear. Tap the mic and try again.";
 const UNSUPPORTED = "Voice does not work in this browser. Open the app in Chrome, or type the entry.";
 
 export function useSpeech() {
+  const { language } = useTranslate();
   const [listening, setListening] = useState(false);
   const [words, setWords] = useState("");
   const [problem, setProblem] = useState("");
@@ -56,7 +59,7 @@ export function useSpeech() {
     if (!Recognizer) return setProblem(UNSUPPORTED);
 
     const recognition = new Recognizer();
-    recognition.lang = "en-IN";
+    recognition.lang = SPEECH_CODES[language];
     recognition.interimResults = true;
     recognition.maxAlternatives = 5;
     let heard: string[] = [];

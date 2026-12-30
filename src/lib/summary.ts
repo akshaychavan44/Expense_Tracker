@@ -1,3 +1,4 @@
+import { english, type Translate } from "./language";
 import { amountForInput } from "./money";
 
 export type SoldItem = {
@@ -34,22 +35,20 @@ export function askedBook(alternatives: readonly string[]): "today" | "yesterday
   return null;
 }
 
-const pieces = (count: number) => `${count} ${count === 1 ? "piece" : "pieces"}`;
-
 /** Longer lists take minutes to hear, so the rest is left for the screen. */
 const MOST_READ = 15;
 
 /** The summary as short sentences, to be read aloud one after another. */
-export function summarySentences(dayName: string, items: readonly SoldItem[], total: string): string[] {
-  if (items.length === 0) return [`Nothing sold ${dayName}.`];
+export function summarySentences(dayName: string, items: readonly SoldItem[], total: string, t: Translate = english): string[] {
+  if (items.length === 0) return [t("Nothing sold {day}.", { day: dayName })];
   const count = items.reduce((sum, item) => sum + item.sold, 0);
-  const sentences = [`${pieces(count)} sold ${dayName}, for ${amountForInput(total)} rupees.`];
+  const sentences = [t(count === 1 ? "{n} piece sold {day}, for {amount} rupees." : "{n} pieces sold {day}, for {amount} rupees.", { n: count, day: dayName, amount: amountForInput(total) })];
   for (const item of items.slice(0, MOST_READ)) {
-    const name = item.size ? `${item.product}, size ${item.size}` : item.product;
-    const left = item.left === null ? "stock not counted" : item.left === 0 ? "none left" : `${item.left} left`;
-    sentences.push(`${name}. ${item.sold} sold, ${left}.`);
+    const name = item.size ? `${item.product}, ${t("size {size}", { size: item.size })}` : item.product;
+    const left = item.left === null ? t("stock not counted") : item.left === 0 ? t("none left") : t("{n} left", { n: item.left });
+    sentences.push(`${name}. ${t("{n} sold", { n: item.sold })}, ${left}.`);
   }
   const more = items.length - MOST_READ;
-  if (more > 0) sentences.push(`${more} more on the screen.`);
+  if (more > 0) sentences.push(t("{n} more on the screen.", { n: more }));
   return sentences;
 }

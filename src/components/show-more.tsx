@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Say } from "./language";
 import { buttonClass } from "./button-class";
 
 const STEP = 50;
@@ -13,7 +14,7 @@ export function ShowMore({ path, limit, more }: { path: string; limit: number; m
   if (!more || limit >= MOST) return null;
   return (
     <Link href={`${path}?show=${limit + STEP}`} scroll={false} className={`${buttonClass("quiet")} mt-4 w-full`}>
-      Show older
+      <Say>Show older</Say>
     </Link>
   );
 }

@@ -2,19 +2,21 @@
 
 import { Square, Volume2 } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { canSay, say } from "./say";
+import { useTranslate } from "./language";
+import { canSay, say, stopSaying } from "./say";
 import { Button } from "./ui";
 
 const never = () => () => {};
 
 export function ReadAloud({ sentences, startNow }: { sentences: readonly string[]; startNow: boolean }) {
+  const { language } = useTranslate();
   const supported = useSyncExternalStore(never, canSay, () => false);
   const [reading, setReading] = useState(startNow);
 
   useEffect(() => {
     if (!supported || !reading) return;
-    say(sentences, () => setReading(false));
-    return () => speechSynthesis.cancel();
+    say(sentences, language, () => setReading(false));
+    return stopSaying;
     // The sentences are read as they were when reading began.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supported, reading]);

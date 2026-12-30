@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useSave } from "./client";
+import { useTranslate } from "./language";
 import { Button, ErrorNote, Field, inputClass } from "./ui";
 
 const EMPTY = { current: "", next: "", repeat: "" };
@@ -13,6 +14,7 @@ const FIELDS = [
 ] as const;
 
 export function PasswordForm({ username }: { username: string }) {
+  const t = useTranslate();
   const [values, setValues] = useState(EMPTY);
   const { save, saving, error, setError } = useSave(() => setValues(EMPTY));
   return (
@@ -22,7 +24,7 @@ export function PasswordForm({ username }: { username: string }) {
       onChange={() => error && setError(null)}
       onSubmit={(event) => {
         event.preventDefault();
-        save({ method: "PUT", url: "/api/auth/password", body: values, saved: "Password changed" });
+        save({ method: "PUT", url: "/api/auth/password", body: values, saved: t("Password changed") });
       }}
     >
       {/* Tells the phone's password manager which login to update. */}

@@ -5,6 +5,7 @@ import { PaymentEntry } from "@/components/edit-forms";
 import { PageHeader } from "@/components/ui";
 import { isId } from "@/lib/ids";
 import { requireUser } from "@/server/auth";
+import { getTranslate } from "@/server/language";
 import { getSupplier } from "@/server/catalog";
 import { getPayment } from "@/server/payments";
 
@@ -12,6 +13,7 @@ export const metadata: Metadata = { title: "Edit payment" };
 
 export default async function EditPaymentPage({ params }: PageProps<"/payments/[id]">) {
   await requireUser();
+  const t = await getTranslate();
   const { id } = await params;
   const payment = isId(id) ? await getPayment(id) : null;
   const supplier = payment && (await getSupplier(payment.supplierId));
@@ -21,7 +23,7 @@ export default async function EditPaymentPage({ params }: PageProps<"/payments/[
     <>
       <PageHeader title="Edit payment" back={back} />
       <PaymentEntry id={id} values={{ supplier: supplier.name, amount: payment.amount, method: payment.method, date: payment.paymentDate }} />
-      <DeleteButton url={`/api/payments/${id}`} what="payment" effect={`The amount goes back onto what you owe ${supplier.name}.`} then={back} />
+      <DeleteButton url={`/api/payments/${id}`} what="payment" effect={t("The amount goes back onto what you owe {name}.", { name: supplier.name })} then={back} />
     </>
   );
 }
