@@ -1,0 +1,208 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { beforeEach, describe, expect, it } from "vitest";
+import { getDb } from "@/db";
+import { addDays, today } from "@/lib/dates";
+import { paymentSchema, purchaseSchema, saleSchema, stockSchema } from "@/lib/schemas";
+import { createSupplier, listProducts, listSuppliers, updateSupplier } from "@/server/catalog";
+import { getDashboard } from "@/server/dashboard";
+import { getLedger } from "@/server/ledger";
+import { createPayment, deletePayment, updatePayment } from "@/server/payments";
+import { createPurchase, deletePurchase, getPurchase, updatePurchase } from "@/server/purchases";
+import { createSale, deleteSale, getSalesDay, getSoldItems, updateSale } from "@/server/sales";
+import { adjustStock } from "@/server/stock";
+
+beforeEach(async () => {
+  const { rows } = await getDb().execute<{ name: string }>(sql`select current_database() as name`);
+  if (rows[0].name !== "khata_test") throw new Error("Refusing to clear a database that is not the test one.");
+  await getDb().execute(sql`truncate products, suppliers, sales, purchases, supplier_payments,
+    inventory_adjustments restart identity cascade`);
+});
+
+const supplier = (name: string, openingBalance = "0") => createSupplier({ name, phone: "", openingBalance });
+const balanceOf = async (id: string) => (await listSuppliers()).find((row) => row.id === id)!.balance;
+const stockOf = async (product: string, size: string) =>
+  (await listProducts()).find((row) => row.name === product)?.sizes.find((row) => row.size === size);
+
+const bill = (supplierId: string, total: string, extra: object = {}) =>
+  purchaseSchema.parse({
+    id: randomUUID(), supplier: { id: supplierId }, billNumber: "", date: today(), total,
+    items: [{ product: "Jeans", size: "30", quantity: 10, amount: total }], ...extra,
+  });
+const payment = (supplierId: string, amount: string, extra: object = {}) =>
+  paymentSchema.parse({ id: randomUUID(), supplierId, amount, method: "cash", date: today(), ...extra });
+const sale = (extra: object = {}) =>
+  saleSchema.parse({ id: randomUUID(), date: today(), product: "Jeans", size: "30", quantity: 1, amount: "400", ...extra });
+const count = (quantity: number, extra: object = {}) =>
+  stockSchema.parse({ id: randomUUID(), product: "Jeans", size: "30", reason: "count", quantity, ...extra });
+
+describe("supplier balance", () => {
+  it("is previous balance + purchases - payments", async () => {
+    const { id } = await supplier("Sharma", "5000");
+    await createPurchase(bill(id, "10000"));
+    await createPayment(payment(id, "8000"));
+    expect(await balanceOf(id)).toBe("7000.00");
+    await createSale(sale({ amount: "9999" }));
+    expect(await balanceOf(id)).toBe("7000.00");
+  });
+
+  it("stays correct when entries are edited and deleted", async () => {
+    const { id } = await supplier("Sharma");
+    const other = await supplier("Patel");
+    const first = bill(id, "1000");
+    const paid = payment(id, "400.50");
+    await createPurchase(first);
+    await createPayment(paid);
+    await updatePurchase(first.id, bill(id, "1500.25"));
+    expect(await balanceOf(id)).toBe("1099.75");
+    await updatePayment(paid.id, { ...paid, amount: "100.00" });
+    expect(await balanceOf(id)).toBe("1400.25");
+    await deletePayment(paid.id);
+    expect(await balanceOf(id)).toBe("1500.25");
+    await updatePurchase(first.id, bill(other.id, "1500.25"));
+    expect([await balanceOf(id), await balanceOf(other.id)]).toEqual(["0.00", "1500.25"]);
+    await deletePurchase(first.id, false);
+    expect(await balanceOf(other.id)).toBe("0.00");
+    await expect(deletePurchase(first.id, false)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("asks before paying more than is owed", async () => {
+    const { id } = await supplier("Sharma", "500");
+    const tooMuch = payment(id, "700");
+    await expect(createPayment(tooMuch)).rejects.toMatchObject({ code: "advance", message: expect.stringContaining("₹200") });
+    expect(await balanceOf(id)).toBe("500.00");
+    await createPayment({ ...tooMuch, allowAdvance: true });
+    expect(await balanceOf(id)).toBe("-200.00");
+    // A new bill uses up the advance and needs no question.
+    await createPurchase(bill(id, "150"));
+    expect(await balanceOf(id)).toBe("-50.00");
+  });
+
+  it("asks before deleting a bill that was already paid", async () => {
+    const { id } = await supplier("Sharma");
+    const paidBill = bill(id, "1000", { paidNow: { id: randomUUID(), amount: "1000", method: "upi" } });
+    await createPurchase(paidBill);
+    expect(await balanceOf(id)).toBe("0.00");
+    await expect(deletePurchase(paidBill.id, false)).rejects.toMatchObject({ code: "advance" });
+    expect(await getPurchase(paidBill.id)).not.toBeNull();
+    await deletePurchase(paidBill.id, true);
+    expect(await balanceOf(id)).toBe("-1000.00");
+  });
+
+  it("does not let two payments at the same moment both clear the balance", async () => {
+    const { id } = await supplier("Sharma", "1000");
+    const results = await Promise.allSettled([createPayment(payment(id, "1000")), createPayment(payment(id, "1000"))]);
+    expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(await balanceOf(id)).toBe("0.00");
+  });
+
+  it("saves an entry once when it is sent twice", async () => {
+    const { id } = await supplier("Sharma", "100");
+    const twice = [bill(id, "1000"), payment(id, "300"), sale(), count(5)] as const;
+    for (let i = 0; i < 2; i++) {
+      await createPurchase(twice[0]);
+      await createPayment(twice[1]);
+      await createSale(twice[2]);
+    }
+    expect(await balanceOf(id)).toBe("800.00");
+    expect((await getSalesDay(today())).dayTotal).toBe("400.00");
+  });
+});
+
+describe("supplier account page", () => {
+  it("shows the running balance and what is unpaid on each bill", async () => {
+    const { id } = await supplier("Sharma", "500");
+    const day = (offset: number) => addDays(today(), offset);
+    await createPurchase(bill(id, "1000", { date: day(-3) }));
+    await createPurchase(bill(id, "2000", { date: day(-2) }));
+    await createPayment(payment(id, "1800", { date: day(-1) }));
+    const ledger = await getLedger(id, 50);
+    expect(ledger.map((row) => [row.kind, row.amount, row.balance, row.due])).toEqual([
+      ["payment", "1800.00", "1700.00", null],
+      ["purchase", "2000.00", "3500.00", "1700.00"],
+      ["purchase", "1000.00", "1500.00", "0.00"],
+    ]);
+    expect(ledger[0].balance).toBe(await balanceOf(id));
+  });
+
+  it("creates a new supplier with their first bill, and refuses duplicate names", async () => {
+    const { supplierId } = await createPurchase(bill("", "300", { supplier: { name: "Gupta Garments" } }));
+    expect(await balanceOf(supplierId)).toBe("300.00");
+    const again = await createPurchase(bill("", "200", { supplier: { name: "gupta garment" } }));
+    expect(again.supplierId).toBe(supplierId);
+    await expect(supplier("GUPTA GARMENTS")).rejects.toMatchObject({ code: "name_taken" });
+    const patel = await supplier("Patel");
+    await expect(updateSupplier(patel.id, { name: "Gupta Garments", phone: "", openingBalance: "0" })).rejects.toMatchObject({ code: "name_taken" });
+  });
+});
+
+describe("stock", () => {
+  it("counts each size separately: opening + purchases - sales - damaged", async () => {
+    const { id } = await supplier("Sharma");
+    await adjustStock(count(5));
+    await createPurchase(bill(id, "2000"));
+    await createSale(sale());
+    await createSale(sale({ size: "32" }));
+    await adjustStock(count(2, { reason: "damaged" }));
+    expect(await stockOf("Jeans", "30")).toMatchObject({ quantity: 12, tracked: true });
+    expect(await stockOf("Jeans", "32")).toMatchObject({ quantity: -1, tracked: false });
+  });
+
+  it("follows edits and deletes of sales", async () => {
+    await adjustStock(count(10));
+    const entry = sale({ quantity: 3 });
+    await createSale(entry);
+    expect(await stockOf("Jeans", "30")).toMatchObject({ quantity: 7 });
+    await updateSale(entry.id, { ...entry, quantity: 1 });
+    expect(await stockOf("Jeans", "30")).toMatchObject({ quantity: 9 });
+    await deleteSale(entry.id);
+    expect(await stockOf("Jeans", "30")).toMatchObject({ quantity: 10 });
+  });
+
+  it("sets the stock to what was counted, even after sales", async () => {
+    await createSale(sale({ quantity: 4 }));
+    await adjustStock(count(6));
+    expect(await stockOf("Jeans", "30")).toMatchObject({ quantity: 6, tracked: true });
+    const recount = count(8);
+    await adjustStock(recount);
+    await adjustStock(recount);
+    expect(await stockOf("Jeans", "30")).toMatchObject({ quantity: 8 });
+  });
+
+  it("treats spelling variants as one product", async () => {
+    await adjustStock(count(5, { product: "T-Shirt", size: "xl" }));
+    await createSale(sale({ product: "t shirts", size: "XL" }));
+    expect(await stockOf("T-Shirt", "XL")).toMatchObject({ quantity: 4 });
+  });
+});
+
+it("lists what was sold with the pieces left", async () => {
+  await adjustStock(count(10));
+  await createSale(sale({ quantity: 2, amount: "750" }));
+  await createSale(sale({ amount: "400" }));
+  await createSale(sale({ product: "Leggings", size: "", amount: "75" }));
+  await createSale(sale({ size: "32", date: addDays(today(), -1) }));
+  expect(await getSoldItems(today())).toEqual([
+    { product: "Jeans", size: "30", sold: 3, amount: "1150.00", left: 7 },
+    { product: "Leggings", size: "", sold: 1, amount: "75.00", left: null },
+  ]);
+});
+
+it("adds up the day, the month and the home screen", async () => {
+  const { id } = await supplier("Sharma", "100");
+  const ahead = await supplier("Patel");
+  await createPayment(payment(ahead.id, "60", { allowAdvance: true }));
+  await createSale(sale({ quantity: 2, amount: "650.50" }));
+  await createSale(sale({ amount: "100" }));
+  await createSale(sale({ date: "2020-01-15", amount: "77" }));
+  const removed = sale({ amount: "5000" });
+  await createSale(removed);
+  await deleteSale(removed.id);
+  await createPurchase(bill(id, "900"));
+
+  expect(await getSalesDay(today())).toMatchObject({ dayTotal: "750.50", monthTotal: "750.50" });
+  expect(await getSalesDay("2020-01-31")).toMatchObject({ dayTotal: "0.00", monthTotal: "77.00" });
+  const home = await getDashboard();
+  expect(home).toMatchObject({ sold: "750.50", soldPieces: 3, owed: "1000.00", owedTo: 1, stock: 6 });
+  expect(home.activity.map((row) => row.kind)).toEqual(["purchase", "sale", "sale", "sale", "payment"]);
+});

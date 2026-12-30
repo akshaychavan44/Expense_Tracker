@@ -1,0 +1,116 @@
+"use client";
+
+import { useState } from "react";
+import { today } from "@/lib/dates";
+import { amountForInput, formatRupees, parseAmount } from "@/lib/money";
+import { cleanSize, nameKey } from "@/lib/names";
+import { useCatalog } from "./catalog";
+import { newId, useSave } from "./client";
+import { AmountField, DateField, ProductField, QuantityField, SizeField } from "./fields";
+import { pieces } from "./rows";
+import { Button, ErrorNote } from "./ui";
+
+export type SaleValues = { product: string; size: string; quantity: number; amount: string | null; date: string };
+
+function useStockNote(product: string, size: string, quantity: number, editing: boolean) {
+  const { products } = useCatalog();
+  if (editing) return null;
+  const stock = products
+    .find((item) => nameKey(item.name) === nameKey(product))
+    ?.sizes.find((item) => item.size === cleanSize(size));
+  if (!stock?.tracked) return null;
+  if (stock.quantity < quantity) {
+    return { low: true, text: `Only ${Math.max(stock.quantity, 0)} in stock. You can still save.` };
+  }
+  return { low: false, text: `${stock.quantity} in stock, ${stock.quantity - quantity} left after this` };
+}
+
+function SaleSummary({ product, size, quantity, amount, check }: { product: string; size: string; quantity: string; amount: string | null; check?: boolean }) {
+  const parsed = amount && parseAmount(amount);
+  return (
+    <div className="text-center">
+      <p className="text-3xl leading-tight font-semibold tracking-tight text-balance">{product}</p>
+      <p className="mt-1 text-xl text-muted">{size ? `Size ${size}, ` : ""}{pieces(Number(quantity))}</p>
+      {check && <p className="mt-2 font-medium text-purchase">Check this name. It sounded close.</p>}
+      {parsed && <p className="money mt-4 text-6xl leading-none">{formatRupees(parsed)}</p>}
+    </div>
+  );
+}
+
+/** The sale, drawn as a clothing tag. Used for typing, for checking speech and for edits. */
+export function SaleForm({
+  saleId,
+  initial,
+  checkProduct,
+  summary = false,
+  onSaved,
+}: {
+  saleId?: string;
+  initial?: SaleValues;
+  checkProduct?: boolean;
+  /** Starts as a short tag to read and save, for a sale that was spoken. */
+  summary?: boolean;
+  onSaved?: () => void;
+}) {
+  const [short, setShort] = useState(summary);
+  const [askAmount] = useState(summary && !initial?.amount);
+  const [id, setId] = useState(newId);
+  const [product, setProduct] = useState(initial?.product ?? "");
+  const [size, setSize] = useState(initial?.size ?? "");
+  const [quantity, setQuantity] = useState(String(initial?.quantity ?? 1));
+  const [amount, setAmount] = useState(initial?.amount ? amountForInput(initial.amount) : "");
+  const [date, setDate] = useState(initial?.date ?? today());
+  const stock = useStockNote(product, size, Number(quantity), saleId !== undefined);
+
+  const { save, saving, error, setError } = useSave(() => {
+    if (onSaved) return onSaved();
+    // Ready for the next customer. The date is kept, for copying in an old notebook page.
+    setId(newId());
+    setProduct("");
+    setSize("");
+    setQuantity("1");
+    setAmount("");
+  });
+
+  return (
+    <form
+      noValidate
+      onChange={() => error && setError(null)}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const parsed = parseAmount(amount);
+        save({
+          method: saleId ? "PUT" : "POST",
+          url: saleId ? `/api/sales/${saleId}` : "/api/sales",
+          body: { id: saleId ?? id, date, product, size, quantity: Number(quantity), amount },
+          saved: `Saved: ${product.trim()}${parsed ? `, ${formatRupees(parsed)}` : ""}`,
+        });
+      }}
+      className="space-y-5"
+    >
+      <div className="eyelet space-y-5 rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgb(27_29_41/0.06),0_12px_28px_-16px_rgb(27_29_41/0.25)]">
+        {short ? (
+          <SaleSummary product={product} size={size} quantity={quantity} amount={askAmount ? null : amount} check={checkProduct} />
+        ) : (
+          <>
+            <ProductField value={product} onChange={setProduct} check={checkProduct && product === initial?.product} invalid={error?.field === "product"} />
+            <div className="grid grid-cols-2 items-start gap-3">
+              <SizeField product={product} value={size} onChange={setSize} />
+              <QuantityField value={quantity} onChange={setQuantity} invalid={error?.field === "quantity"} />
+            </div>
+          </>
+        )}
+        {stock && <p className={`${short ? "text-center" : ""} ${stock.low ? "font-medium text-purchase" : "text-muted"}`}>{stock.text}</p>}
+        {(!short || askAmount) && (
+          <div className="border-t border-dashed border-line pt-5">
+            <AmountField large label={askAmount ? "How much?" : "Customer paid"} value={amount} onChange={setAmount} invalid={error?.field === "amount"} autoFocus={askAmount} hint={Number(quantity) > 1 ? `Total for all ${quantity} pieces` : undefined} />
+          </div>
+        )}
+        {!short && <DateField value={date} onChange={setDate} />}
+      </div>
+      {error && <ErrorNote>{error.message}</ErrorNote>}
+      <Button type="submit" busy={saving} className="w-full">{saleId ? "Save changes" : "Save sale"}</Button>
+      {short && <Button look="quiet" className="w-full" onClick={() => setShort(false)}>Change something</Button>}
+    </form>
+  );
+}

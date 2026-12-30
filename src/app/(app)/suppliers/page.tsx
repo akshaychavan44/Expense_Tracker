@@ -1,0 +1,46 @@
+import { ChevronRight, Plus } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { buttonClass } from "@/components/button-class";
+import { Rows } from "@/components/rows";
+import { Empty, PageHeader } from "@/components/ui";
+import { formatRupees, fromPaise, toPaise } from "@/lib/money";
+import { owedText } from "@/lib/owed";
+import { requireUser } from "@/server/auth";
+import { listSuppliers } from "@/server/catalog";
+
+export const metadata: Metadata = { title: "Suppliers" };
+
+export default async function SuppliersPage() {
+  await requireUser();
+  const suppliers = await listSuppliers();
+  const owed = suppliers.reduce((sum, supplier) => sum + Math.max(toPaise(supplier.balance), 0), 0);
+  return (
+    <>
+      <PageHeader title="Suppliers" action={<Link href="/suppliers/new" className={buttonClass()}><Plus aria-hidden size={20} /> Add</Link>} />
+      {suppliers.length === 0 ? (
+        <Empty>No suppliers yet. Add each one with the old balance you owe today.</Empty>
+      ) : (
+        <>
+          <div className="mb-5 rounded-2xl bg-denim-tint px-5 py-4">
+            <p className="text-denim">Total to pay</p>
+            <p className="money text-4xl">{formatRupees(fromPaise(owed))}</p>
+          </div>
+          <Rows>
+            {suppliers.map((supplier) => (
+              <li key={supplier.id}>
+                <Link href={`/suppliers/${supplier.id}`} className="flex min-h-18 items-center gap-3 px-4 py-3 hover:bg-denim-tint/50 active:bg-denim-tint">
+                  <span className="min-w-0 grow truncate text-lg font-medium">{supplier.name}</span>
+                  <span className={toPaise(supplier.balance) > 0 ? "money text-xl" : "text-muted"}>
+                    {toPaise(supplier.balance) > 0 ? formatRupees(supplier.balance) : owedText(supplier.balance)}
+                  </span>
+                  <ChevronRight aria-hidden size={20} className="shrink-0 text-muted" />
+                </Link>
+              </li>
+            ))}
+          </Rows>
+        </>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,38 @@
+import { expect, it } from "vitest";
+import { askedSummary, summarySentences } from "@/lib/summary";
+
+it.each([
+  ["today summary", "today"],
+  ["Today's summary", "today"],
+  ["today summery", "today"],
+  ["yesterday summary", "yesterday"],
+  ["what did I sell today", "today"],
+  ["how many pieces are left", "today"],
+  ["sell jeans size 30 400 rupees", null],
+  ["sold 2 leggings 150", null],
+  ["paid sharma 5000 cash", null],
+  ["sell summer set 300 rupees", null],
+])("%s", (text, expected) => {
+  expect(askedSummary([text])).toBe(expected);
+});
+
+it("finds the question in any version of what was heard", () => {
+  expect(askedSummary(["today somebody", "today summary"])).toBe("today");
+});
+
+it("says what was sold and what is left", () => {
+  const items = [
+    { product: "Jeans", size: "30", sold: 2, amount: "750.00", left: 18 },
+    { product: "Leggings", size: "", sold: 1, amount: "75.50", left: null },
+    { product: "Shirt", size: "12", sold: 1, amount: "350.00", left: 0 },
+  ];
+  expect(summarySentences("today", items, "1175.50")).toEqual([
+    "4 pieces sold today, for 1175.50 rupees.",
+    "Jeans, size 30. 2 sold, 18 left.",
+    "Leggings. 1 sold, stock not counted.",
+    "Shirt, size 12. 1 sold, none left.",
+  ]);
+  expect(summarySentences("today", [], "0.00")).toEqual(["Nothing sold today."]);
+  const many = Array.from({ length: 20 }, () => items[0]);
+  expect(summarySentences("today", many, "1.00").at(-1)).toBe("5 more on the screen.");
+});

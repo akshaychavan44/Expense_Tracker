@@ -1,0 +1,127 @@
+"use client";
+
+import { Plus, Search } from "lucide-react";
+import { useState } from "react";
+import { cleanSize, nameKey } from "@/lib/names";
+import type { CatalogSize } from "@/server/catalog";
+import { useCatalog } from "./catalog";
+import { newId, useSave } from "./client";
+import { ProductField, SizeField } from "./fields";
+import { pieces, withSize } from "./rows";
+import { Button, Empty, ErrorNote, Field, inputClass, PageHeader, Sheet } from "./ui";
+
+type Target = { product: string; size: string; isNew: boolean };
+
+/** A number is shown only when it can be trusted; otherwise the size needs a count. */
+const known = (size: CatalogSize) => size.tracked && size.quantity >= 0;
+
+export function StockList() {
+  const { products } = useCatalog();
+  const [query, setQuery] = useState("");
+  const [target, setTarget] = useState<Target | null>(null);
+  const search = nameKey(query);
+  const shown = products
+    .filter((product) => nameKey(product.name).includes(search))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return (
+    <>
+      <PageHeader title="Stock" action={<Button onClick={() => setTarget({ product: "", size: "", isNew: true })}><Plus aria-hidden size={20} /> Add</Button>} />
+      {products.length === 0 ? (
+        <Empty>No products yet. Add what is on the shelf, or save a purchase and it appears here.</Empty>
+      ) : (
+        <>
+          <div className="relative mb-4">
+            <Search aria-hidden size={20} className="absolute inset-y-0 left-4 my-auto text-muted" />
+            <input type="search" aria-label="Find a product" placeholder="Find a product" value={query} onChange={(event) => setQuery(event.target.value)} className={`${inputClass} pl-12`} />
+          </div>
+          {shown.length === 0 && <Empty>No product matches “{query}”.</Empty>}
+          <ul className="space-y-3">
+            {shown.map((product) => (
+              <li key={product.id} className="rounded-2xl bg-white p-4">
+                <div className="mb-3 flex items-baseline justify-between gap-3">
+                  <h2 className="min-w-0 truncate text-lg font-semibold">{product.name}</h2>
+                  {product.sizes.some(known) && (
+                    <p className="shrink-0 text-muted">{pieces(product.sizes.filter(known).reduce((sum, size) => sum + size.quantity, 0))}</p>
+                  )}
+                </div>
+                <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                  {product.sizes.map((size) => (
+                    <li key={size.size}>
+                      <button type="button" onClick={() => setTarget({ product: product.name, size: size.size, isNew: false })} className="flex min-h-18 w-full flex-col items-center justify-center rounded-xl px-1 ring-1 ring-line ring-inset hover:bg-denim-tint active:bg-denim-tint">
+                        <span className="text-muted">{size.size || "No size"}</span>
+                        {known(size) ? (
+                          <span className={`money text-xl leading-tight ${size.quantity === 0 ? "text-danger" : ""}`}>{size.quantity === 0 ? "Finished" : size.quantity}</span>
+                        ) : (
+                          <span className="leading-tight font-medium text-purchase">{size.tracked ? "Count again" : "Not counted"}</span>
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {target && <StockSheet target={target} onClose={() => setTarget(null)} />}
+    </>
+  );
+}
+
+const REASONS = [
+  { reason: "count", label: "Counted", ask: "Pieces on the shelf now" },
+  { reason: "damaged", label: "Damaged", ask: "Damaged pieces to remove" },
+  { reason: "returned", label: "Sent back", ask: "Pieces returned to the supplier" },
+] as const;
+
+function StockSheet({ target, onClose }: { target: Target; onClose: () => void }) {
+  const { products } = useCatalog();
+  const [id] = useState(newId);
+  const [product, setProduct] = useState(target.product);
+  const [size, setSize] = useState(target.size);
+  const [reason, setReason] = useState<(typeof REASONS)[number]["reason"]>("count");
+  const [quantity, setQuantity] = useState("");
+  const { save, saving, error, setError } = useSave(onClose);
+  const stock = products.find((item) => nameKey(item.name) === nameKey(product))?.sizes.find((item) => item.size === cleanSize(size));
+  const title = target.isNew ? "Add to stock" : withSize(target.product, target.size);
+  return (
+    <Sheet label={title} onClose={onClose}>
+      <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+      {!target.isNew && <p className="mt-1 text-muted">{stock && known(stock) ? `${pieces(stock.quantity)} in stock` : "Count the shelf once and the app keeps track from then on."}</p>}
+      <form
+        noValidate
+        onChange={() => error && setError(null)}
+        className="mt-5 space-y-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save({ method: "POST", url: "/api/stock", body: { id, product, size, reason, quantity: quantity === "" ? null : Number(quantity) }, saved: "Stock updated" });
+        }}
+      >
+        {target.isNew ? (
+          <>
+            <ProductField value={product} onChange={setProduct} invalid={error?.field === "product"} />
+            <SizeField product={product} value={size} onChange={setSize} />
+          </>
+        ) : (
+          <div role="group" aria-label="What changed" className="grid grid-cols-3 gap-2">
+            {REASONS.map((item) => (
+              <button key={item.reason} type="button" aria-pressed={reason === item.reason} onClick={() => setReason(item.reason)} className="min-h-13 rounded-xl bg-white font-medium ring-1 ring-line ring-inset hover:bg-denim-tint aria-pressed:bg-denim aria-pressed:text-white">
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <Field label={REASONS.find((item) => item.reason === reason)!.ask}>
+          {(fieldId) => (
+            <input id={fieldId} value={quantity} inputMode="numeric" maxLength={6} autoComplete="off" placeholder="0" aria-invalid={error?.field === "quantity" || undefined} onChange={(event) => setQuantity(event.target.value.replace(/\D/g, ""))} className={`${inputClass} money min-h-18 text-4xl`} />
+          )}
+        </Field>
+        {error && <ErrorNote>{error.message}</ErrorNote>}
+        <div className="grid grid-cols-2 gap-3">
+          <Button look="quiet" onClick={onClose}>Cancel</Button>
+          <Button type="submit" busy={saving}>Save</Button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}

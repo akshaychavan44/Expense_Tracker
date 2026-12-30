@@ -1,0 +1,88 @@
+import { Pencil, Phone } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { buttonClass } from "@/components/button-class";
+import { METHOD_NAMES } from "@/components/method-names";
+import { EntryRow, pieces, Rows } from "@/components/rows";
+import { ShowMore, limitFrom } from "@/components/show-more";
+import { Empty, PageHeader } from "@/components/ui";
+import { formatDay } from "@/lib/dates";
+import { isId } from "@/lib/ids";
+import { formatRupees, toPaise } from "@/lib/money";
+import { requireUser } from "@/server/auth";
+import { getSupplier, listSuppliers } from "@/server/catalog";
+import { getLedger, type LedgerRow } from "@/server/ledger";
+
+export const metadata: Metadata = { title: "Supplier account" };
+
+function billNote(row: LedgerRow) {
+  if (row.due === null) return undefined;
+  if (toPaise(row.due) === 0) return <span className="font-medium text-sale">Paid</span>;
+  if (toPaise(row.due) === toPaise(row.amount)) return <span className="font-medium text-purchase">Not paid</span>;
+  return <span className="font-medium text-purchase">{formatRupees(row.due)} left</span>;
+}
+
+const round = "grid size-12 shrink-0 place-items-center rounded-full hover:bg-denim-tint active:bg-denim-tint";
+
+export default async function SupplierPage({ params, searchParams }: PageProps<"/suppliers/[id]">) {
+  await requireUser();
+  const { id } = await params;
+  if (!isId(id)) notFound();
+  const limit = limitFrom((await searchParams).show);
+  const [supplier, all, ledger] = await Promise.all([getSupplier(id), listSuppliers(), getLedger(id, limit + 1)]);
+  if (!supplier) notFound();
+  const balance = all.find((item) => item.id === id)!.balance;
+  const advance = toPaise(balance) < 0;
+  return (
+    <>
+      <PageHeader
+        title={supplier.name}
+        back="/suppliers"
+        action={
+          <>
+            {supplier.phone && (
+              <a href={`tel:${supplier.phone.replace(/[^\d+]/g, "")}`} aria-label={`Call ${supplier.name}`} className={`${round} text-denim`}><Phone aria-hidden size={21} strokeWidth={1.75} /></a>
+            )}
+            <Link href={`/suppliers/${id}/edit`} aria-label="Edit supplier" className={`${round} text-muted`}><Pencil aria-hidden size={20} strokeWidth={1.75} /></Link>
+          </>
+        }
+      />
+      <div className="rounded-2xl bg-white px-5 py-5">
+        <p className="text-lg text-muted">{advance ? "Paid in advance" : "You owe"}</p>
+        <p className="money text-5xl leading-tight">{formatRupees(advance ? balance.slice(1) : balance)}</p>
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <Link href={`/payments?supplier=${id}`} className={buttonClass()}>Pay</Link>
+          <Link href={`/purchases/new?supplier=${id}`} className={buttonClass("quiet")}>Add bill</Link>
+        </div>
+      </div>
+      <section className="mt-8">
+        <h2 className="mb-3 text-xl font-semibold">Bills and payments</h2>
+        {ledger.length === 0 && toPaise(supplier.openingBalance) === 0 ? (
+          <Empty>No bills or payments yet.</Empty>
+        ) : (
+          <Rows>
+            {ledger.slice(0, limit).map((row) => (
+              <EntryRow
+                key={row.id}
+                kind={row.kind}
+                href={`/${row.kind}s/${row.id}`}
+                title={row.kind === "purchase" ? (row.billNumber ? `Bill ${row.billNumber}` : "Bill") : `Paid by ${METHOD_NAMES[row.method!]}`}
+                detail={row.kind === "purchase" ? `${formatDay(row.date)}, ${pieces(row.pieces)}` : formatDay(row.date)}
+                amount={row.amount}
+                note={row.kind === "purchase" ? billNote(row) : `${formatRupees(row.balance)} after`}
+              />
+            ))}
+            {ledger.length <= limit && toPaise(supplier.openingBalance) > 0 && (
+              <li className="flex min-h-16 items-center justify-between px-4 text-muted">
+                <span>Old balance</span>
+                <span className="money text-lg text-ink">{formatRupees(supplier.openingBalance)}</span>
+              </li>
+            )}
+          </Rows>
+        )}
+        <ShowMore path={`/suppliers/${id}`} limit={limit} more={ledger.length > limit} />
+      </section>
+    </>
+  );
+}

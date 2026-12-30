@@ -1,0 +1,39 @@
+import { ArrowDownLeft, ArrowUpRight, Truck } from "lucide-react";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { formatRupees } from "@/lib/money";
+
+const KINDS = {
+  sale: { icon: ArrowDownLeft, look: "bg-sale-tint text-sale", name: "Sale" },
+  purchase: { icon: Truck, look: "bg-purchase-tint text-purchase", name: "Bill" },
+  payment: { icon: ArrowUpRight, look: "bg-payment-tint text-payment", name: "Payment" },
+};
+
+export function Rows({ children }: { children: ReactNode }) {
+  return <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-white">{children}</ul>;
+}
+
+export function EntryRow({ kind, href, title, detail, amount, note }: { kind: keyof typeof KINDS; href: string; title: string; detail: string; amount: string; note?: ReactNode }) {
+  const { icon: Icon, look, name } = KINDS[kind];
+  return (
+    <li>
+      <Link href={href} className="flex min-h-18 items-center gap-3.5 px-4 py-3 hover:bg-denim-tint/50 active:bg-denim-tint">
+        <span className={`grid size-11 shrink-0 place-items-center rounded-full ${look}`}>
+          <Icon aria-hidden size={20} strokeWidth={2} />
+          <span className="sr-only">{name}</span>
+        </span>
+        <span className="min-w-0 grow">
+          <span className="block truncate text-lg leading-snug font-medium">{title}</span>
+          <span className="block truncate text-muted">{detail}</span>
+        </span>
+        <span className="shrink-0 text-right">
+          <span className="money block text-lg leading-snug">{formatRupees(amount)}</span>
+          {note && <span className="block text-muted">{note}</span>}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+export const pieces = (count: number) => `${count} ${count === 1 ? "piece" : "pieces"}`;
+export const withSize = (product: string, size: string) => (size ? `${product}, ${/^\d/.test(size) && !/[a-z]/i.test(size) ? "size " : ""}${size}` : product);
