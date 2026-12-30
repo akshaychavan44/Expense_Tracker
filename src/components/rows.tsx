@@ -17,14 +17,14 @@ export function EntryRow({ kind, href, title, detail, amount, note }: { kind: ke
   const { icon: Icon, look, name } = KINDS[kind];
   return (
     <li>
-      <Link href={href} className="flex min-h-18 items-center gap-3.5 px-4 py-3 hover:bg-denim-tint/50 active:bg-denim-tint">
+      <Link href={href} className="flex min-h-18 items-center gap-3.5 px-4 py-3 hover:bg-sky-tint/50 active:bg-sky-tint">
         <span className={`grid size-11 shrink-0 place-items-center rounded-full ${look}`}>
           <Icon aria-hidden size={20} strokeWidth={2} />
           <span className="sr-only">{name}</span>
         </span>
         <span className="min-w-0 grow">
-          <span className="block truncate text-lg leading-snug font-medium">{title}</span>
-          <span className="block truncate text-muted">{detail}</span>
+          <span className="block truncate text-lg leading-snug font-semibold tracking-[-0.01em]">{title}</span>
+          <span className="meta block truncate text-muted">{detail}</span>
         </span>
         <span className="shrink-0 text-right">
           <span className="money block text-lg leading-snug">{formatRupees(amount)}</span>

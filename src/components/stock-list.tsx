@@ -41,7 +41,7 @@ export function StockList() {
               <li key={product.id} className="rounded-2xl bg-white p-4">
                 <div className="mb-2 flex items-center gap-1">
                   <h2 className="min-w-0 truncate text-lg font-semibold">{product.name}</h2>
-                  <button type="button" aria-label={`Correct the name ${product.name}`} onClick={() => setRenaming(product)} className="mr-auto grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-denim-tint active:bg-denim-tint">
+                  <button type="button" aria-label={`Correct the name ${product.name}`} onClick={() => setRenaming(product)} className="mr-auto grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-sky-tint active:bg-sky-tint">
                     <Pencil aria-hidden size={17} strokeWidth={1.75} />
                   </button>
                   {product.sizes.some(known) && (
@@ -51,7 +51,7 @@ export function StockList() {
                 <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                   {product.sizes.map((size) => (
                     <li key={size.size}>
-                      <button type="button" onClick={() => setTarget({ product: product.name, size: size.size, isNew: false })} className="flex min-h-18 w-full flex-col items-center justify-center rounded-xl px-1 ring-1 ring-line ring-inset hover:bg-denim-tint active:bg-denim-tint">
+                      <button type="button" onClick={() => setTarget({ product: product.name, size: size.size, isNew: false })} className="flex min-h-18 w-full flex-col items-center justify-center rounded-xl px-1 ring-1 ring-line ring-inset hover:bg-sky-tint active:bg-sky-tint">
                         <span className="text-muted">{size.size || "No size"}</span>
                         {known(size) ? (
                           <span className={`money text-xl leading-tight ${size.quantity === 0 ? "text-danger" : ""}`}>{size.quantity === 0 ? "Finished" : size.quantity}</span>
@@ -92,7 +92,7 @@ function StockSheet({ target, onClose }: { target: Target; onClose: () => void }
   const title = target.isNew ? "Add to stock" : withSize(target.product, target.size);
   return (
     <Sheet label={title} onClose={onClose}>
-      <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+      <h2 className="text-2xl display">{title}</h2>
       {!target.isNew && <p className="mt-1 text-muted">{stock && known(stock) ? `${pieces(stock.quantity)} in stock` : "Count the shelf once and the app keeps track from then on."}</p>}
       <form
         noValidate
@@ -111,7 +111,7 @@ function StockSheet({ target, onClose }: { target: Target; onClose: () => void }
         ) : (
           <div role="group" aria-label="What changed" className="grid grid-cols-3 gap-2">
             {REASONS.map((item) => (
-              <button key={item.reason} type="button" aria-pressed={reason === item.reason} onClick={() => setReason(item.reason)} className="min-h-13 rounded-xl bg-white font-medium ring-1 ring-line ring-inset hover:bg-denim-tint aria-pressed:bg-denim aria-pressed:text-white">
+              <button key={item.reason} type="button" aria-pressed={reason === item.reason} onClick={() => setReason(item.reason)} className="min-h-13 rounded-xl bg-white font-medium ring-1 ring-line ring-inset hover:bg-sky-tint aria-pressed:bg-ink aria-pressed:text-white">
                 {item.label}
               </button>
             ))}
@@ -142,7 +142,7 @@ function RenameSheet({ product, onClose }: { product: { id: string; name: string
   const { save, saving, error, setError } = useSave(onClose);
   return (
     <Sheet label="Correct the name" onClose={onClose}>
-      <h2 className="text-2xl font-semibold tracking-tight">Correct the name</h2>
+      <h2 className="text-2xl display">Correct the name</h2>
       <p className="mt-1 text-muted">It changes everywhere, also in past sales and bills.</p>
       <form
         noValidate

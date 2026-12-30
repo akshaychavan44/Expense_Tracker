@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircle, Mic, Square, X } from "lucide-react";
+import { Mic, Square, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { addDays, today } from "@/lib/dates";
@@ -19,6 +19,7 @@ import { canSay, say } from "./say";
 import { SalesListForm } from "./sales-list-form";
 import { useSpeech } from "./speech";
 import { Button, Sheet } from "./ui";
+import { Wave } from "./wave";
 
 const VoiceContext = createContext<() => void>(() => {});
 export const useVoice = () => useContext(VoiceContext);
@@ -168,10 +169,10 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       {open && (
         <Sheet label="Speak an entry" onClose={close}>
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-2xl font-semibold tracking-tight">
+            <h2 className="text-2xl display">
               {heard ? TITLES[heard.result.type] : thinking ? "One moment" : asking ? "One more thing" : speech.listening ? (before ? "Say the price" : "Listening") : "Speak an entry"}
             </h2>
-            <button type="button" aria-label="Close" onClick={close} className="-mr-2 grid size-12 place-items-center rounded-full hover:bg-denim-tint">
+            <button type="button" aria-label="Close" onClick={close} className="-mr-2 grid size-12 place-items-center rounded-full hover:bg-sky-tint">
               <X aria-hidden size={24} strokeWidth={1.75} />
             </button>
           </div>
@@ -179,7 +180,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
             <Review key={heard.text} heard={heard} onClose={close} onAgain={() => listen()} onPrice={() => listen(heard.text)} />
           ) : asking ? (
             <div>
-              <p className="text-center text-2xl font-semibold text-balance">{asking.question}</p>
+              <p className="display text-center text-[1.75rem] leading-[1.12] text-balance">{asking.question}</p>
               <Listening
                 words={asking.speaking ? "" : speech.words}
                 listening={speech.listening}
@@ -192,8 +193,8 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
             </div>
           ) : thinking ? (
             <div role="status" className="flex flex-col items-center gap-8 py-14 text-center">
-              <LoaderCircle aria-hidden size={52} strokeWidth={1.75} className="animate-spin text-denim" />
-              <p className="text-2xl font-medium text-balance">{thinking}</p>
+              <Wave on className="text-ink" />
+              <p className="display text-3xl leading-[1.1] text-balance">{thinking}</p>
             </div>
           ) : (
             <Listening words={speech.words} listening={speech.listening} problem={speech.problem} example={before ? "Four hundred rupees" : undefined} onStart={() => listen(before)} onFinish={speech.finish} />
@@ -226,13 +227,14 @@ function Listening({
         type="button"
         aria-label={listening ? "Finish speaking" : "Start speaking"}
         onClick={listening ? onFinish : onStart}
-        className={`grid size-28 place-items-center rounded-full bg-denim text-white hover:bg-denim-deep ${listening ? "listening" : ""}`}
+        className="grid size-28 place-items-center rounded-full bg-lime text-ink hover:bg-lime-deep active:bg-lime-deep"
       >
         {listening ? <Square aria-hidden size={34} fill="currentColor" /> : <Mic aria-hidden size={46} strokeWidth={1.75} />}
       </button>
-      <div aria-live="polite" className="mt-10 flex min-h-28 flex-col justify-start">
+      <Wave on={listening} className={`mt-6 ${listening ? "text-ink" : "text-line"}`} />
+      <div aria-live="polite" className="mt-6 flex min-h-28 flex-col justify-start">
         {words ? (
-          <p className="text-2xl font-medium text-balance">{words}</p>
+          <p className="display text-3xl leading-[1.1] text-balance">{words}</p>
         ) : problem ? (
           <p role="alert" className="max-w-[32ch] font-medium text-danger">{problem}</p>
         ) : example ? (
@@ -265,13 +267,16 @@ function Review({ heard, onClose, onAgain, onPrice }: { heard: Heard; onClose: (
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-muted">You said: {heard.text}</p>
-        <button type="button" onClick={onAgain} className="-my-2 flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 font-semibold text-denim hover:bg-denim-tint">
+        <p className="leading-relaxed">
+          <span className="mr-2 inline-block rounded-md rounded-tl-none bg-blue px-2 font-semibold text-white">You said</span>
+          {heard.text}
+        </p>
+        <button type="button" onClick={onAgain} className="-my-2 flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 font-semibold text-ink hover:bg-sky-tint">
           <Mic aria-hidden size={18} /> Again
         </button>
       </div>
       {noPrice && (
-        <Button look="quiet" onClick={onPrice} className="w-full">
+        <Button look="soft" onClick={onPrice} className="w-full">
           <Mic aria-hidden size={20} /> Say the price
         </Button>
       )}
@@ -294,7 +299,7 @@ function Review({ heard, onClose, onAgain, onPrice }: { heard: Heard; onClose: (
         <>
           <div className="space-y-2 rounded-2xl bg-white p-5">
             {result.sentences.map((sentence, index) => (
-              <p key={index} className={index === 0 ? "text-2xl leading-snug font-semibold" : "text-lg"}>{sentence}</p>
+              <p key={index} className={index === 0 ? "display text-2xl leading-[1.15]" : "text-lg"}>{sentence}</p>
             ))}
           </div>
           <ReadAloud sentences={result.sentences.map((sentence) => sentence.replace(/₹([\d,.]*\d)/g, (_, amount) => `${amount.replace(/,/g, "")} rupees`))} startNow />

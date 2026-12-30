@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BigMoney } from "@/components/big-money";
 import { ReadAloud } from "@/components/read-aloud";
 import { pieces, Rows, withSize } from "@/components/rows";
 import { Empty, PageHeader } from "@/components/ui";
@@ -39,14 +40,14 @@ export default async function SummaryPage({ searchParams }: PageProps<"/summary"
   return (
     <>
       <PageHeader title={name === "Today" || name === "Yesterday" ? `${name}'s summary` : `Summary, ${name}`} back="/" />
-      <div className="mb-4 rounded-2xl bg-sale-tint px-5 py-4">
-        <p className="text-sale">{pieces(items.reduce((sum, item) => sum + item.sold, 0))} sold</p>
-        <p className="money text-4xl">{formatRupees(dayTotal)}</p>
+      <div className="mb-3 rounded-[28px] bg-white px-5 py-6 text-center">
+        <p className="meta text-muted">{pieces(items.reduce((sum, item) => sum + item.sold, 0))} sold</p>
+        <BigMoney amount={dayTotal} className="mt-2" />
       </div>
       <ReadAloud key={String(read)} sentences={summarySentences(spokenDay, items, dayTotal)} startNow={read !== undefined} />
 
       <section className="mt-8">
-        <h2 className="mb-3 text-xl font-semibold">Sold</h2>
+        <h2 className="display mb-3 text-2xl">Sold</h2>
         {items.length === 0 ? (
           <Empty>Nothing sold on this day.</Empty>
         ) : (
@@ -66,7 +67,7 @@ export default async function SummaryPage({ searchParams }: PageProps<"/summary"
 
       {others.length > 0 && (
         <section className="mt-8">
-          <h2 className="mb-3 text-xl font-semibold">Other stock</h2>
+          <h2 className="display mb-3 text-2xl">Other stock</h2>
           <Rows>
             {others.map((item) => (
               <li key={`${item.product}|${item.size}`} className="flex min-h-14 items-center justify-between gap-4 px-4 py-2">

@@ -20,8 +20,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div role="status" className="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4">
         {toast && (
-          <p key={toast.key} className="flex items-center gap-2 rounded-full bg-sale px-5 py-3 font-medium text-white shadow-lg">
-            <Check aria-hidden size={20} strokeWidth={2.5} />
+          <p key={toast.key} className="flex items-center gap-2 rounded-full bg-ink px-5 py-3 font-semibold text-white shadow-lg">
+            <Check aria-hidden className="text-lime" size={20} strokeWidth={2.5} />
             {toast.message}
           </p>
         )}

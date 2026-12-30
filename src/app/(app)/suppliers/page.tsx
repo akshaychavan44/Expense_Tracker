@@ -1,6 +1,7 @@
 import { ChevronRight, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BigMoney } from "@/components/big-money";
 import { buttonClass } from "@/components/button-class";
 import { Rows } from "@/components/rows";
 import { Empty, PageHeader } from "@/components/ui";
@@ -22,14 +23,14 @@ export default async function SuppliersPage() {
         <Empty>No suppliers yet. Add each one with the old balance you owe today.</Empty>
       ) : (
         <>
-          <div className="mb-5 rounded-2xl bg-denim-tint px-5 py-4">
-            <p className="text-denim">Total to pay</p>
-            <p className="money text-4xl">{formatRupees(fromPaise(owed))}</p>
+          <div className="mb-3 rounded-[28px] bg-white px-5 py-6 text-center">
+            <p className="font-semibold">Total to pay</p>
+            <BigMoney amount={fromPaise(owed)} className="mt-2" />
           </div>
           <Rows>
             {suppliers.map((supplier) => (
               <li key={supplier.id}>
-                <Link href={`/suppliers/${supplier.id}`} className="flex min-h-18 items-center gap-3 px-4 py-3 hover:bg-denim-tint/50 active:bg-denim-tint">
+                <Link href={`/suppliers/${supplier.id}`} className="flex min-h-18 items-center gap-3 px-4 py-3 hover:bg-sky-tint/50 active:bg-sky-tint">
                   <span className="min-w-0 grow truncate text-lg font-medium">{supplier.name}</span>
                   <span className={toPaise(supplier.balance) > 0 ? "money text-xl" : "text-muted"}>
                     {toPaise(supplier.balance) > 0 ? formatRupees(supplier.balance) : owedText(supplier.balance)}

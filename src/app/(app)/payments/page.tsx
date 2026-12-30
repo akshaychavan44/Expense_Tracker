@@ -26,7 +26,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
       <PaymentEntry key={supplier?.id} values={supplier ? { supplier: supplier.name, amount: null, method: null, date: today() } : undefined} />
       {list.length > 0 && (
         <section className="mt-10">
-          <h2 className="mb-3 text-xl font-semibold">Past payments</h2>
+          <h2 className="display mb-3 text-2xl">Past payments</h2>
           <Rows>
             {list.slice(0, limit).map((payment) => (
               <EntryRow key={payment.id} kind="payment" href={`/payments/${payment.id}`} title={payment.supplier} detail={`${METHOD_NAMES[payment.method]}, ${formatDay(payment.date)}`} amount={payment.amount} />

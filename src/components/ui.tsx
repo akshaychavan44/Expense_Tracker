@@ -21,7 +21,7 @@ export function Button({
 }
 
 export const inputClass =
-  "w-full min-h-13 rounded-xl bg-white px-4 ring-1 ring-inset ring-line placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-denim aria-invalid:ring-2 aria-invalid:ring-danger";
+  "w-full min-h-13 rounded-xl bg-white px-4 ring-1 ring-inset ring-line placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-blue aria-invalid:ring-2 aria-invalid:ring-danger";
 
 export function Field({
   label,
@@ -61,12 +61,12 @@ export function PageHeader({ title, back, action }: { title: string; back?: stri
         <Link
           href={back}
           aria-label="Back"
-          className="-ml-3 grid size-12 shrink-0 place-items-center rounded-full hover:bg-denim-tint active:bg-denim-tint"
+          className="-ml-3 grid size-12 shrink-0 place-items-center rounded-full hover:bg-sky-tint active:bg-sky-tint"
         >
           <ArrowLeft aria-hidden size={24} strokeWidth={1.75} />
         </Link>
       )}
-      <h1 className="grow text-[1.75rem] leading-tight font-semibold tracking-tight">{title}</h1>
+      <h1 className="grow display text-[2rem] leading-[1.05] text-balance">{title}</h1>
       {action}
     </header>
   );
@@ -125,7 +125,7 @@ export function Confirm({
 }) {
   return (
     <Sheet label={title} onClose={onClose}>
-      <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+      <h2 className="text-2xl display">{title}</h2>
       {children && <div className="mt-2 text-muted">{children}</div>}
       <div className="mt-6 grid grid-cols-2 gap-3">
         <Button look="quiet" onClick={onClose}>{cancel}</Button>

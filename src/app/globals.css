@@ -1,26 +1,32 @@
 @import "tailwindcss";
 
 @theme {
-  --color-paper: #f7f6f3;
-  --color-ink: #1b1d29;
-  --color-muted: #5f6273;
-  --color-line: #e3e1db;
-  --color-denim: #2a3570;
-  --color-denim-deep: #1f2857;
-  --color-denim-tint: #eceef7;
-  --color-thread: #e0a458;
-  --color-sale: #1b7049;
-  --color-sale-tint: #e4f1ea;
-  --color-purchase: #8f5410;
-  --color-purchase-tint: #f8eddb;
-  --color-payment: #86396a;
-  --color-payment-tint: #f6e8f0;
-  --color-danger: #b3261e;
+  --color-paper: #f1f2f4;
+  --color-ink: #0e0f12;
+  --color-muted: #5a5e69;
+  --color-line: #dfe1e6;
+  /* The highlighter: main buttons, and the one number that matters on a page. */
+  --color-lime: #e6f53c;
+  --color-lime-deep: #d3e226;
+  --color-sky: #cbdffc;
+  --color-sky-deep: #aecdf9;
+  --color-sky-tint: #e9f1fe;
+  /* Whatever is selected right now: the active box, or the entry being checked. */
+  --color-blue: #0b6be0;
+  --color-steel: #1c2f45;
+  --color-sale: #14713f;
+  --color-sale-tint: #f1f9a9;
+  --color-purchase: #ad3a0c;
+  --color-purchase-tint: #ffe5da;
+  --color-payment: #1d4f91;
+  --color-payment-tint: #cbdffc;
+  --color-danger: #c4210f;
   /* The pink and blue print of the paper cash memo book. */
   --color-memo-pink: #a82550;
   --color-memo-tint: #fbe6ec;
   --color-memo-blue: #3b84b8;
-  --font-sans: var(--font-anek), system-ui, sans-serif;
+  --font-sans: var(--font-inter-tight), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
 @layer base {
@@ -32,13 +38,14 @@
     background: var(--color-paper);
     color: var(--color-ink);
     line-height: 1.5;
+    letter-spacing: 0.006em; /* Inter Tight is drawn for headlines; this opens up the small text. */
   }
   button:not(:disabled),
   [role="button"] {
     cursor: pointer;
   }
   :focus-visible {
-    outline: 3px solid var(--color-thread);
+    outline: 3px solid var(--color-blue);
     outline-offset: 2px;
   }
   /* Browsers zoom the page when an input's text is smaller than this. */
@@ -47,41 +54,71 @@
   }
 }
 
-/* The seam on a pair of jeans: a dashed thread just inside the edge. */
-@utility stitched {
-  position: relative;
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 7px;
-    border: 1.5px dashed var(--color-thread);
-    border-radius: 15px;
-    opacity: 0.75;
-    pointer-events: none;
-  }
-}
-
-/* The eyelet at the top of a clothing tag. */
-@utility eyelet {
-  &::before {
-    content: "";
-    display: block;
-    width: 18px;
-    height: 18px;
-    margin: 0 auto 14px;
-    border-radius: 50%;
-    background: var(--color-paper);
-    box-shadow:
-      inset 0 0 0 1.5px var(--color-line),
-      0 0 0 5px #fff,
-      0 0 0 6.5px var(--color-thread);
-  }
+/* Heavy, tightly set headlines. */
+@utility display {
+  font-weight: 800;
+  letter-spacing: -0.028em;
+  word-spacing: 0.06em;
 }
 
 @utility money {
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: 800;
+  letter-spacing: -0.028em;
+}
+
+/* A stroke of highlighter behind the figure a page is about. */
+@utility marker {
+  display: inline-block;
+  padding: 0.04em 0.18em 0.11em;
+  border-radius: 0.16em;
+  background: var(--color-lime);
+  color: var(--color-ink);
+}
+
+/* Small facts such as dates and piece counts. */
+@utility meta {
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
   letter-spacing: -0.02em;
+}
+
+/* Brushed steel-blue light, with film grain, behind the white sheet. */
+@utility steel {
+  background-color: var(--color-steel);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(55% 110% at 92% 0%, #8fb6df 0%, #47709b 34%, transparent 72%),
+    radial-gradient(60% 90% at 12% 100%, #3d6289 0%, transparent 70%),
+    linear-gradient(115deg, #101d2c 0%, #213a55 55%, #14273b 100%);
+}
+
+/* The entry being checked is framed like a selected object on a design canvas. */
+@utility selected {
+  position: relative;
+  outline: 2px solid var(--color-blue);
+  outline-offset: 5px;
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    left: -11px;
+    right: -11px;
+    height: 10px;
+    pointer-events: none;
+    background:
+      linear-gradient(#fff, #fff) 2px 2px / 6px 6px no-repeat,
+      linear-gradient(#fff, #fff) calc(100% - 2px) 2px / 6px 6px no-repeat,
+      linear-gradient(var(--color-blue), var(--color-blue)) 0 0 / 10px 10px no-repeat,
+      linear-gradient(var(--color-blue), var(--color-blue)) 100% 0 / 10px 10px no-repeat;
+  }
+  &::before {
+    top: -11px;
+  }
+  &::after {
+    bottom: -11px;
+  }
 }
 
 dialog.sheet {
@@ -97,7 +134,7 @@ dialog.sheet[open] {
   animation: sheet-up 0.22s ease-out;
 }
 dialog.sheet::backdrop {
-  background: rgb(27 29 41 / 0.5);
+  background: rgb(14 15 18 / 0.55);
 }
 @media (min-width: 640px) {
   dialog.sheet {
@@ -120,15 +157,23 @@ dialog.sheet .submit-bar {
   }
 }
 
-.listening {
-  animation: listening 1.6s ease-out infinite;
+/* The sound wave under the microphone. It moves only while the app is listening. */
+.wave span {
+  width: 4px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleY(0.35);
+  transition: transform 0.25s;
 }
-@keyframes listening {
+.wave[data-on="true"] span {
+  animation: wave 0.9s ease-in-out infinite alternate;
+}
+@keyframes wave {
   from {
-    box-shadow: 0 0 0 0 rgb(42 53 112 / 0.35);
+    transform: scaleY(0.25);
   }
   to {
-    box-shadow: 0 0 0 34px rgb(42 53 112 / 0);
+    transform: scaleY(1);
   }
 }
 

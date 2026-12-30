@@ -2,6 +2,7 @@ import { Pencil, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BigMoney } from "@/components/big-money";
 import { buttonClass } from "@/components/button-class";
 import { METHOD_NAMES } from "@/components/method-names";
 import { EntryRow, pieces, Rows } from "@/components/rows";
@@ -23,7 +24,7 @@ function billNote(row: LedgerRow) {
   return <span className="font-medium text-purchase">{formatRupees(row.due)} left</span>;
 }
 
-const round = "grid size-12 shrink-0 place-items-center rounded-full hover:bg-denim-tint active:bg-denim-tint";
+const round = "grid size-12 shrink-0 place-items-center rounded-full hover:bg-sky-tint active:bg-sky-tint";
 
 export default async function SupplierPage({ params, searchParams }: PageProps<"/suppliers/[id]">) {
   await requireUser();
@@ -42,22 +43,22 @@ export default async function SupplierPage({ params, searchParams }: PageProps<"
         action={
           <>
             {supplier.phone && (
-              <a href={`tel:${supplier.phone.replace(/[^\d+]/g, "")}`} aria-label={`Call ${supplier.name}`} className={`${round} text-denim`}><Phone aria-hidden size={21} strokeWidth={1.75} /></a>
+              <a href={`tel:${supplier.phone.replace(/[^\d+]/g, "")}`} aria-label={`Call ${supplier.name}`} className={`${round} text-ink`}><Phone aria-hidden size={21} strokeWidth={1.75} /></a>
             )}
             <Link href={`/suppliers/${id}/edit`} aria-label="Edit supplier" className={`${round} text-muted`}><Pencil aria-hidden size={20} strokeWidth={1.75} /></Link>
           </>
         }
       />
-      <div className="rounded-2xl bg-white px-5 py-5">
-        <p className="text-lg text-muted">{advance ? "Paid in advance" : "You owe"}</p>
-        <p className="money text-5xl leading-tight">{formatRupees(advance ? balance.slice(1) : balance)}</p>
+      <div className="rounded-[28px] bg-white p-4 pt-6 text-center">
+        <p className="font-semibold">{advance ? "Paid in advance" : "You owe"}</p>
+        <BigMoney amount={advance ? balance.slice(1) : balance} className="mt-2" />
         <div className="mt-5 grid grid-cols-2 gap-3">
           <Link href={`/payments?supplier=${id}`} className={buttonClass()}>Pay</Link>
-          <Link href={`/purchases/new?supplier=${id}`} className={buttonClass("quiet")}>Add bill</Link>
+          <Link href={`/purchases/new?supplier=${id}`} className={buttonClass("soft")}>Add bill</Link>
         </div>
       </div>
       <section className="mt-8">
-        <h2 className="mb-3 text-xl font-semibold">Bills and payments</h2>
+        <h2 className="display mb-3 text-2xl">Bills and payments</h2>
         {ledger.length === 0 && toPaise(supplier.openingBalance) === 0 ? (
           <Empty>No bills or payments yet.</Empty>
         ) : (

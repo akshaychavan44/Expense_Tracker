@@ -31,7 +31,7 @@ export function CashMemo({ day, sales, total }: { day: string; sales: SaleRow[];
         </TableHeader>
         <TableBody>
           {sales.map((sale) => (
-            <TableRow key={sale.id} className={`relative border-b ${line} hover:bg-denim-tint/60 active:bg-denim-tint`}>
+            <TableRow key={sale.id} className={`relative border-b ${line} hover:bg-sky-tint/60 active:bg-sky-tint`}>
               <TableCell className="bg-memo-tint/50 text-center text-lg">{sale.quantity}</TableCell>
               <TableCell className={`border-x ${line} text-lg leading-tight break-words`}>
                 {/* The link covers the whole row, so the row is as easy to tap as a button. */}

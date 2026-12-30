@@ -11,7 +11,7 @@ import { getSalesDay } from "@/server/sales";
 
 export const metadata: Metadata = { title: "Sales" };
 
-const arrow = "grid size-12 place-items-center rounded-full bg-white hover:bg-denim-tint active:bg-denim-tint";
+const arrow = "grid size-12 place-items-center rounded-full bg-white hover:bg-sky-tint active:bg-sky-tint";
 
 export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
   await requireUser();

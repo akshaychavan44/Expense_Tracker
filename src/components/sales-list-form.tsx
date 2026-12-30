@@ -46,9 +46,9 @@ export function SalesListForm({ items, date, onSaved }: { items: ItemDraft[]; da
         });
       }}
     >
-      <div className="flex items-baseline justify-between rounded-2xl bg-sale-tint px-4 py-3">
-        <span className="font-medium text-sale">{lines.length} items, {formatDay(date)}</span>
-        <span className="money text-3xl">{formatRupees(total)}</span>
+      <div className="flex items-center justify-between rounded-2xl bg-white px-4 py-3">
+        <span className="meta text-muted">{lines.length} items, {formatDay(date)}</span>
+        <span className="money marker text-3xl">{formatRupees(total)}</span>
       </div>
       {lines.map((line, index) => {
         const invalid = (field: string) => error?.field === `sales.${index}.${field}`;

@@ -10,7 +10,7 @@ export default async function LoginPage() {
   if (!(await ownerExists())) redirect("/setup");
   return (
     <section>
-      <h1 className="mb-5 text-2xl font-semibold tracking-tight">Log in</h1>
+      <h1 className="mb-5 text-2xl display">Log in</h1>
       <LoginForm mode="login" />
     </section>
   );

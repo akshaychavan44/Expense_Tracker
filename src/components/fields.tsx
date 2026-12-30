@@ -63,7 +63,7 @@ function SuggestInput({
                   onChange(option.name);
                   setOpen(false);
                 }}
-                className="min-h-11 rounded-xl bg-denim-tint px-4 text-left font-medium text-denim hover:bg-denim hover:text-white active:bg-denim active:text-white"
+                className="min-h-11 rounded-xl bg-sky px-4 text-left font-semibold text-ink hover:bg-sky-deep active:bg-sky-deep"
               >
                 {option.name}
                 {option.note && <span className="ml-2 font-normal opacity-80">{option.note}</span>}
@@ -165,7 +165,7 @@ export function SizeField({ product, value, onChange }: { product: string; value
                   type="button"
                   aria-pressed={cleanSize(value) === item.size}
                   onClick={() => onChange(item.size)}
-                  className="min-h-11 min-w-11 rounded-xl px-3 font-medium ring-1 ring-inset ring-line hover:bg-denim-tint aria-pressed:bg-denim aria-pressed:text-white"
+                  className="min-h-11 min-w-11 rounded-xl px-3 font-medium ring-1 ring-inset ring-line hover:bg-sky-tint aria-pressed:bg-ink aria-pressed:text-white"
                 >
                   {item.size}
                 </button>
@@ -180,11 +180,11 @@ export function SizeField({ product, value, onChange }: { product: string; value
 
 export function QuantityField({ value, onChange, invalid }: { value: string; onChange: (value: string) => void; invalid?: boolean }) {
   const step = (by: number) => onChange(String(Math.max(1, (Number(value) || 0) + by)));
-  const button = "grid w-12 shrink-0 place-items-center text-denim hover:bg-denim-tint active:bg-denim-tint";
+  const button = "grid w-12 shrink-0 place-items-center text-ink hover:bg-sky-tint active:bg-sky-tint";
   return (
     <Field label="Quantity">
       {(id) => (
-        <div className={`flex min-h-13 overflow-hidden rounded-xl bg-white ring-1 ring-inset focus-within:ring-2 focus-within:ring-denim ${invalid ? "ring-danger" : "ring-line"}`}>
+        <div className={`flex min-h-13 overflow-hidden rounded-xl bg-white ring-1 ring-inset focus-within:ring-2 focus-within:ring-blue ${invalid ? "ring-danger" : "ring-line"}`}>
           <button type="button" aria-label="One less" onClick={() => step(-1)} className={button}><Minus aria-hidden size={20} /></button>
           <input
             id={id}
@@ -254,7 +254,7 @@ export function MethodField({ value, onChange }: { value: Method | null; onChang
             type="button"
             aria-pressed={value === method}
             onClick={() => onChange(method)}
-            className="min-h-13 rounded-xl bg-white text-lg font-medium ring-1 ring-inset ring-line hover:bg-denim-tint aria-pressed:bg-denim aria-pressed:text-white"
+            className="min-h-13 rounded-xl bg-white text-lg font-medium ring-1 ring-inset ring-line hover:bg-sky-tint aria-pressed:bg-ink aria-pressed:text-white"
           >
             {METHOD_NAMES[method]}
           </button>

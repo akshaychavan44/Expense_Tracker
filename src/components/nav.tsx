@@ -22,9 +22,11 @@ export function BottomNav() {
         key={href}
         href={href}
         aria-current={active ? "page" : undefined}
-        className="flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.9375rem] font-medium text-muted hover:text-ink aria-[current]:text-denim"
+        className="group flex min-h-18 flex-col items-center justify-center gap-1 rounded-xl text-[0.875rem] font-semibold text-muted hover:text-ink aria-[current]:text-ink"
       >
-        <Icon aria-hidden size={24} strokeWidth={active ? 2.25 : 1.75} />
+        <span className="grid h-8 w-14 place-items-center rounded-full transition-colors group-hover:bg-sky-tint group-aria-[current]:bg-sky">
+          <Icon aria-hidden size={22} strokeWidth={active ? 2.25 : 1.75} />
+        </span>
         {label}
       </Link>
     );
@@ -37,7 +39,7 @@ export function BottomNav() {
           type="button"
           onClick={speak}
           aria-label="Speak an entry"
-          className="-mt-8 grid size-20 place-items-center justify-self-center rounded-full border-[5px] border-paper bg-denim text-white shadow-[0_8px_20px_-6px_rgb(42_53_112/0.6)] hover:bg-denim-deep active:bg-denim-deep"
+          className="-mt-9 grid size-20 place-items-center justify-self-center rounded-full border-[5px] border-white bg-lime text-ink shadow-[0_10px_24px_-8px_rgb(14_15_18/0.45)] hover:bg-lime-deep active:bg-lime-deep"
         >
           <Mic aria-hidden size={32} strokeWidth={2} />
         </button>

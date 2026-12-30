@@ -11,7 +11,7 @@ export default async function SetupPage() {
   if (await ownerExists()) redirect("/login");
   return (
     <section>
-      <h1 className="text-2xl font-semibold tracking-tight">Create your login</h1>
+      <h1 className="text-2xl display">Create your login</h1>
       <p className="mt-1 mb-5 text-muted">You do this once. Only this login can open the shop&apos;s accounts.</p>
       <LoginForm mode="setup" needsCode={setupNeedsCode()} />
     </section>

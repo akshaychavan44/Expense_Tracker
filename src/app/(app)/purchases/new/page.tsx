@@ -15,7 +15,7 @@ export default async function NewPurchasePage({ searchParams }: PageProps<"/purc
   const supplier = typeof asked === "string" && isId(asked) ? await getSupplier(asked) : null;
   return (
     <>
-      <PageHeader title="New purchase" back={supplier ? `/suppliers/${supplier.id}` : "/"} action={<Link href="/purchases" className="flex min-h-12 items-center px-2 font-semibold text-denim underline-offset-4 hover:underline">Old bills</Link>} />
+      <PageHeader title="New purchase" back={supplier ? `/suppliers/${supplier.id}` : "/"} action={<Link href="/purchases" className="flex min-h-12 items-center px-2 font-semibold text-ink underline-offset-4 hover:underline">Old bills</Link>} />
       <PurchaseEntry values={supplier ? { supplier: supplier.name, billNumber: "", date: today(), items: [{ product: "", size: "", quantity: 1, amount: null }], total: null } : undefined} />
     </>
   );

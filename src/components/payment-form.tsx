@@ -53,7 +53,7 @@ export function PaymentForm({
       <div>
         <AmountField large label="Amount paid" value={amount} onChange={setAmount} invalid={error?.field === "amount"} />
         {owed && !paymentId && (
-          <button type="button" onClick={() => setAmount(amountForInput(owed))} className="mt-2 min-h-11 rounded-xl bg-denim-tint px-4 font-medium text-denim hover:bg-denim hover:text-white">
+          <button type="button" onClick={() => setAmount(amountForInput(owed))} className="mt-2 min-h-11 rounded-xl bg-sky px-4 font-semibold text-ink hover:bg-sky-deep active:bg-sky-deep">
             Pay all {formatRupees(owed)}
           </button>
         )}

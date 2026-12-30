@@ -1,11 +1,15 @@
 export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-8 px-5 py-10">
-      <div className="stitched rounded-[22px] bg-denim px-7 py-9 text-white">
-        <p className="text-4xl font-semibold tracking-tight">Khade Khata</p>
-        <p className="mt-2 text-lg text-white/85">Sales, suppliers and stock in one place.</p>
-      </div>
-      {children}
+    <main className="steel flex min-h-dvh flex-col sm:items-center sm:justify-center sm:py-10">
+      <header className="w-full px-6 pt-14 pb-12 text-white sm:max-w-md sm:pt-0">
+        <p className="display text-6xl leading-[0.95]">
+          Khade
+          <br />
+          <span className="marker -ml-[0.12em]">Khata</span>
+        </p>
+        <p className="mt-5 text-lg text-white/90">Sales, suppliers and stock in one place.</p>
+      </header>
+      <div className="w-full grow rounded-t-[28px] bg-white px-5 pt-8 pb-10 sm:max-w-md sm:grow-0 sm:rounded-[28px]">{children}</div>
     </main>
   );
 }

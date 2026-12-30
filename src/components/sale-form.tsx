@@ -4,6 +4,7 @@ import { useState } from "react";
 import { formatDay, today } from "@/lib/dates";
 import { amountForInput, formatRupees, parseAmount } from "@/lib/money";
 import { cleanSize, nameKey } from "@/lib/names";
+import { BigMoney } from "./big-money";
 import { useCatalog } from "./catalog";
 import { newId, useSave } from "./client";
 import { AmountField, DateField, ProductField, QuantityField, SizeField } from "./fields";
@@ -29,17 +30,17 @@ function SaleSummary({ product, size, quantity, amount, tagPrice, date, check }:
   const parsed = amount && parseAmount(amount);
   return (
     <div className="text-center">
-      <p className="text-3xl leading-tight font-semibold tracking-tight text-balance">{product}</p>
-      <p className="mt-1 text-xl text-muted">{size ? `Size ${size}, ` : ""}{pieces(Number(quantity))}</p>
+      <p className="display text-4xl leading-[1.05] text-balance">{product}</p>
+      <p className="meta mt-2 text-base! text-muted">{size ? `Size ${size}, ` : ""}{pieces(Number(quantity))}</p>
       {date !== today() && <p className="mt-1 text-lg font-medium text-purchase">{formatDay(date)}</p>}
       {check && <p className="mt-2 font-medium text-purchase">Check this name. It sounded close.</p>}
-      {parsed && <p className="money mt-4 text-6xl leading-none">{formatRupees(parsed)}</p>}
+      {parsed && <BigMoney amount={parsed} className="mt-4" />}
       {tagPrice && <p className="mt-2 text-lg text-muted">Tag price {formatRupees(parseAmount(tagPrice)!)}</p>}
     </div>
   );
 }
 
-/** The sale, drawn as a clothing tag. Used for typing, for checking speech and for edits. */
+/** The sale, framed like a selected object while it is a short summary. Used for typing, for checking speech and for edits. */
 export function SaleForm({
   saleId,
   initial,
@@ -92,7 +93,7 @@ export function SaleForm({
       }}
       className="space-y-5"
     >
-      <div className="eyelet space-y-5 rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgb(27_29_41/0.06),0_12px_28px_-16px_rgb(27_29_41/0.25)]">
+      <div className={`space-y-5 bg-white p-5 ${short ? "selected mx-3 mt-6 mb-8 rounded-sm py-7" : "rounded-[28px]"}`}>
         {short ? (
           <SaleSummary product={product} size={size} quantity={quantity} amount={askAmount ? null : amount} tagPrice={tagPrice} date={date} check={checkProduct} />
         ) : (

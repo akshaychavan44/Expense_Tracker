@@ -16,17 +16,17 @@ export default async function BackupPage() {
       <div className="space-y-10">
         <section>
           <p className="text-muted">Last backup</p>
-          <p className="mb-4 text-3xl font-semibold tracking-tight">{last ? formatDay(today(last)) : "Never"}</p>
+          <p className="mb-4 text-3xl display">{last ? formatDay(today(last)) : "Never"}</p>
           <BackupButton />
           <p className="mt-3 text-muted">Then send the file to yourself on WhatsApp or email. A copy only on this phone is lost with the phone.</p>
         </section>
         <section>
-          <h2 className="mb-1 text-xl font-semibold">Excel</h2>
+          <h2 className="display mb-1 text-2xl">Excel</h2>
           <p className="mb-4 text-muted">Sales, bills, payments, suppliers and stock, to read or print.</p>
           <ExcelButton />
         </section>
         <section>
-          <h2 className="mb-1 text-xl font-semibold">Restore</h2>
+          <h2 className="display mb-1 text-2xl">Restore</h2>
           <p className="mb-4 text-muted">Adds back entries that are missing. It never changes or removes what is here.</p>
           <RestoreButton />
         </section>
