@@ -1,11 +1,13 @@
-// Runs in each live build: shows in the build log whether Gemini still answers, and how it
-// reads some made-up sentences. A failure never stops the build, because the app works without it.
+// Runs in each live build: shows in the build log whether Gemini still answers, in English and
+// Marathi. A failure never stops the build, because the app works without it.
+// Only a few sentences are sent, because they use up the same Gemini limit as the shop.
+// To try every sentence by hand: node --env-file=.env.local scripts/check-gemini.mjs all
 import { askGemini } from "../src/lib/gemini.ts";
 
 const key = process.env.GEMINI_API_KEY;
 const products = ["Jeans", "Natkhat full", "Natkhat half", "Leggings", "Shirt", "Two Kids"];
 const suppliers = ["Sharma Traders", "Gupta Garments"];
-const sentences = [
+const all = [
   ["sell nut cut half 250 rupees"],
   ["2 jeans size 30 800, 1 shirt size 12 350 and leggings 150"],
   ["sold 3 leggings 75 each"],
@@ -24,7 +26,12 @@ const sentences = [
   ["I typed a wrong sale what should I do"],
 ];
 
-if (!key) {
+const everything = process.argv.includes("all");
+const sentences = everything ? all : all.filter(([text]) => /^(दोन जीन्स|add 10 jeans)/.test(text));
+
+if (process.env.VERCEL_ENV === "preview") {
+  console.log("Gemini check: left out of preview builds.");
+} else if (!key) {
   console.log("Gemini check: no key here, the app uses its own voice reading.");
 } else {
   // Three at a time: a burst of every sentence at once is slower than real use.
