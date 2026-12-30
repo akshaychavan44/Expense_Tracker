@@ -40,8 +40,8 @@ describe("speaking Marathi", () => {
     ["पटेलकडून दहा शर्ट विकत घेतले दोन हजार रुपये", { type: "purchase", supplierName: "Patel", quantity: 10, amount: "2000.00" }],
     ["गणेश टेक्स्टाईलकडून पाच शर्ट घेतले हजार रुपये", { type: "purchase", supplierName: "गणेश टेक्स्टाईल", supplierMatch: "exact", quantity: 5, amount: "1000.00" }],
     ["शर्माला पाच हजार रोख दिले", { type: "payment", supplierName: "Sharma Traders", amount: "5000.00", method: "cash" }],
-    ["स्टॉकमध्ये दहा जीन्स टाका साइज तीस", { type: "stock", product: "Jeans", quantity: 10, size: "30", price: null }],
-    ["दहा जीन्स स्टॉक मध्ये ऍड करा साइज 30 किंमत चारशे रुपये", { type: "stock", product: "Jeans", quantity: 10, size: "30", price: "400.00" }],
+    ["स्टॉकमध्ये दहा जीन्स टाका साइज तीस", { type: "stock", product: "Jeans", quantity: 10, size: "30", cost: null, price: null }],
+    ["दहा जीन्स स्टॉक मध्ये ऍड करा साइज 30 किंमत चारशे रुपये", { type: "stock", product: "Jeans", quantity: 10, size: "30", cost: "400.00", price: null }],
   ])("%s", (said, expected) => {
     expect(parse(said), toEnglish(said)).toMatchObject(expected);
   });
@@ -67,4 +67,9 @@ it("keeps every blank in the translations", () => {
   const t = translator("mr");
   expect(t("{n} in stock", { n: 4 })).toBe("स्टॉकमध्ये 4");
   expect(translateMessage(t, "Sharma still has bills or payments. Delete those first.")).toBe("Sharma यांची बिले किंवा पेमेंट आहेत. आधी ती काढा.");
+});
+
+it("tells the cost price from the selling price at the stock mic", () => {
+  const said = toEnglish("दहा जीन्स साइज तीस खरेदी किंमत दोनशे विक्री किंमत चारशे");
+  expect(parseVoice(said, { products: [{ id: "1", name: "Jeans" }], suppliers: [] }, "stock")).toMatchObject({ product: "Jeans", quantity: 10, size: "30", cost: "200.00", price: "400.00" });
 });

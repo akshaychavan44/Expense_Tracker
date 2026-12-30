@@ -16,7 +16,7 @@ import { nameKey } from "@/lib/names";
 import type { SupplierInput } from "@/lib/schemas";
 import { AppError, notFound } from "./errors";
 
-export type CatalogSize = { size: string; quantity: number; tracked: boolean; price: string | null };
+export type CatalogSize = { size: string; quantity: number; tracked: boolean; price: string | null; cost: string | null };
 export type CatalogProduct = { id: string; name: string; sizes: CatalogSize[] };
 export type CatalogSupplier = { id: string; name: string; phone: string; balance: string };
 export type Catalog = { products: CatalogProduct[]; suppliers: CatalogSupplier[] };
@@ -55,6 +55,7 @@ export async function listProducts(): Promise<CatalogProduct[]> {
       name: products.name,
       size: variants.size,
       price: variants.price,
+      cost: variants.cost,
       quantity: variantStock.quantity,
       tracked: variantStock.tracked,
     })
@@ -68,9 +69,9 @@ export async function listProducts(): Promise<CatalogProduct[]> {
            where x.product_id = ${products.id}) desc, lower(${products.name})`,
     );
   const byId = new Map<string, CatalogProduct>();
-  for (const { id, name, size, price, quantity, tracked } of rows) {
+  for (const { id, name, size, price, cost, quantity, tracked } of rows) {
     const product = byId.get(id) ?? { id, name, sizes: [] };
-    product.sizes.push({ size, quantity, tracked: tracked === 1, price });
+    product.sizes.push({ size, quantity, tracked: tracked === 1, price, cost });
     byId.set(id, product);
   }
   const bySize = new Intl.Collator("en", { numeric: true });
@@ -187,6 +188,6 @@ export async function removeStockItem(name: string, size: string): Promise<void>
       throw new AppError(409, "in_use", "This has sales or bills, so it cannot be removed. Set the count to 0 instead.");
     }
     await tx.delete(inventoryAdjustments).where(eq(inventoryAdjustments.variantId, variant.id));
-    await tx.update(variants).set({ price: null }).where(eq(variants.id, variant.id));
+    await tx.update(variants).set({ price: null, cost: null }).where(eq(variants.id, variant.id));
   });
 }

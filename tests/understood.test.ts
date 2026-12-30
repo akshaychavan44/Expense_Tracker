@@ -77,7 +77,7 @@ it("skips Gemini only when the phone is certain", () => {
 it("lets the mic decide between a sale and new stock", () => {
   const reply = { ...empty, items: [line("Jeans", 400, { quantity: 10, size: "30" })] };
   const stock = fromReply(reply, ["sell 10 jeans size 30 400"], catalog, TODAY, "stock");
-  expect(stock).toEqual({ type: "stock", items: [{ product: "Jeans", productMatch: "exact", size: "30", quantity: 10, price: "400.00" }] });
+  expect(stock).toEqual({ type: "stock", items: [{ product: "Jeans", productMatch: "exact", size: "30", quantity: 10, cost: "400.00", price: null }] });
   expect(fromReply({ ...reply, intent: "stock" }, ["add 10 jeans 400"], catalog, TODAY, "sale")).toMatchObject({ type: "sales", items: [{ quantity: 10 }] });
   expect(fromReply(reply, ["10 jeans"], catalog, TODAY, "supplier")).toEqual({ type: "unclear" });
   // A number of pieces that nobody said is asked for.

@@ -61,6 +61,7 @@ const WORDS = table<string>(
     pairs: "जोडी जोड्या",
     dozen: "डझन",
     price: "किंमत किमतीला प्राइस",
+    cost: "कॉस्ट",
     rate: "भाव भावाने रेट",
     tag: "टॅग",
     mrp: "एमआरपी",

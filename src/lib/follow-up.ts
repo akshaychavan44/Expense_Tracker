@@ -1,14 +1,14 @@
-// When a sale or new stock was spoken without its size, price or pieces, the app asks for them.
+// When a sale was spoken without its size or price, or new stock without its size, pieces or cost price, the app asks.
 // Works without Gemini.
 
 import { nameKey } from "./names";
 import { english, type Translate } from "./language";
 import { amountForInput } from "./money";
-import { stockPrice, stockTotal, type PricedProduct } from "./stock-price";
+import { stockTotal, type PricedProduct } from "./stock-price";
 import type { Understood } from "./understood";
 import { parseVoice, type ItemDraft, type StockDraft } from "./voice";
 
-export type ShopProduct = { name: string; sizes: { size: string; price: string | null; quantity: number; tracked: boolean }[] };
+export type ShopProduct = { name: string; sizes: { size: string; price: string | null; cost: string | null; quantity: number; tracked: boolean }[] };
 export type Missing = { size: boolean; price: boolean };
 
 /** A price in Stock need not be asked for. Before the size is known, every size must have one. */
@@ -87,19 +87,23 @@ export function addAnswer(item: ItemDraft, missing: Missing, alternatives: reado
   return best;
 }
 
-type StockDetail = "size" | "quantity" | "price";
+type StockDetail = "size" | "quantity" | "cost";
 
-/** New stock is asked for one detail at a time, so that a bare "30" can only mean one thing. */
-export function missingStock(item: StockDraft, products: readonly PricedProduct[], noSize = false): StockDetail | null {
+/**
+ * New stock is asked for one detail at a time, so that a bare "30" can only mean one thing.
+ * Never for the selling price: that belongs to selling. One that was said anyway is kept.
+ */
+export function missingStock(item: StockDraft, products: readonly ShopProduct[], noSize = false): StockDetail | null {
   if (item.size === "" && !noSize && hasSizes(item.product, products)) return "size";
   if (item.quantity === null) return "quantity";
-  return item.price === null && stockPrice(products, item.product, item.size) === null ? "price" : null;
+  const saved = sizesOf(item.product, products).find((entry) => entry.size === item.size)?.cost ?? null;
+  return item.cost === null && saved === null ? "cost" : null;
 }
 
 const STOCK_QUESTIONS = {
   size: "Please say the size.",
   quantity: "How many pieces?",
-  price: "What is the selling price of one piece?",
+  cost: "What is the cost price of one piece?",
 };
 
 /** Adds the answer. Returns null when it did not hold the detail that was asked for. */
@@ -109,16 +113,16 @@ export function addStockAnswer(item: StockDraft, asked: StockDetail, alternative
     const answer = text.toLowerCase();
     if (asked === "size" && NO_SIZE.test(answer)) {
       const rest = parseVoice(`add ${item.product} ${answer.replace(NO_SIZE, " ")}`, catalog, "stock");
-      return { item: rest?.type === "stock" ? { ...item, quantity: item.quantity ?? rest.quantity, price: item.price ?? rest.price } : item, noSize: true };
+      return { item: rest?.type === "stock" ? { ...item, quantity: item.quantity ?? rest.quantity, cost: item.cost ?? rest.cost, price: item.price ?? rest.price } : item, noSize: true };
     }
     const size = item.size ? `size ${item.size}` : "";
-    const readings = { size: [`size ${answer}`, answer], quantity: [`${size} ${answer} pieces`, `${size} ${answer}`], price: [`${size} ${answer} rupees`] }[asked];
+    const readings = { size: [`size ${answer}`, answer], quantity: [`${size} ${answer} pieces`, `${size} ${answer}`], cost: [`${size} ${answer} rupees`] }[asked];
     for (const reading of readings) {
       const draft = parseVoice(`add ${item.product} ${reading}`, catalog, "stock");
       if (draft?.type !== "stock") continue;
       if (asked === "size" ? draft.size === "" : draft[asked] === null) continue;
       return {
-        item: { ...item, size: item.size || (asked === "size" ? draft.size : ""), quantity: item.quantity ?? draft.quantity, price: item.price ?? draft.price },
+        item: { ...item, size: item.size || (asked === "size" ? draft.size : ""), quantity: item.quantity ?? draft.quantity, cost: item.cost ?? draft.cost, price: item.price ?? draft.price },
         noSize: false,
       };
     }
@@ -159,12 +163,12 @@ export function stockStep(item: StockDraft, products: readonly ShopProduct[], t:
       t(STOCK_QUESTIONS[asked]),
       ...(asked === "size" ? remaining(item.product, products, t) : []),
     ],
-    example: t({ size: "Size 30", quantity: "Ten pieces", price: "Four hundred rupees" }[asked]),
+    example: t({ size: "Size 30", quantity: "Ten pieces", cost: "Two hundred rupees" }[asked]),
     result,
     answer: (alternatives) => {
       const next = addStockAnswer(item, asked, alternatives);
-      // The price can also be typed later, so it is asked for only once.
-      if (!next) return asked === "price" ? result : stockStep(item, products, t, noSize);
+      // The cost can also be typed later, so it is asked for only once.
+      if (!next) return asked === "cost" ? result : stockStep(item, products, t, noSize);
       return stockStep(next.item, products, t, noSize || next.noSize);
     },
   };
@@ -182,9 +186,11 @@ export function readBack(result: Understood, products: readonly ShopProduct[], t
   const known = shelf?.tracked && shelf.quantity >= 0 ? shelf.quantity : null;
   const rupees = (amount: string) => t("{n} rupees", { n: amountForInput(amount) });
   if (result.type === "stock") {
-    const { quantity, price } = result.items[0];
+    const { quantity, cost, price } = result.items[0];
     return [
-      `${t("Add to stock")}: ${name}${price ? `, ${rupees(price)}` : ""}.`,
+      `${t("Add to stock")}: ${name}.`,
+      ...(cost ? [t("Cost price {n} rupees.", { n: amountForInput(cost) })] : []),
+      ...(price ? [t("Selling price {n} rupees.", { n: amountForInput(price) })] : []),
       ...(quantity === null ? [] : [t("{n} will be in stock.", { n: (known ?? 0) + quantity })]),
       t("Check it, then tap Save."),
     ];

@@ -54,7 +54,7 @@ export function StockList() {
                 <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                   {product.sizes.map((size) => (
                     <li key={size.size}>
-                      <button type="button" onClick={() => setTarget({ product: product.name, size: size.size, isNew: false })} className="flex min-h-24 w-full flex-col items-center justify-center rounded-xl px-1 ring-1 ring-line ring-inset hover:bg-sky-tint active:bg-sky-tint">
+                      <button type="button" onClick={() => setTarget({ product: product.name, size: size.size, isNew: false })} className="flex min-h-24 w-full flex-col items-center justify-center rounded-xl px-1 py-2 ring-1 ring-line ring-inset hover:bg-sky-tint active:bg-sky-tint">
                         <span className="text-muted">{size.size || t("No size")}</span>
                         {known(size) ? (
                           <span className={`money text-xl leading-tight ${size.quantity === 0 ? "text-danger" : ""}`}>{size.quantity === 0 ? t("Finished") : size.quantity}</span>
@@ -62,6 +62,7 @@ export function StockList() {
                           <span className="leading-tight font-medium text-purchase">{t(size.tracked ? "Count again" : "Not counted")}</span>
                         )}
                         <span className={size.price ? "font-medium" : "text-sm text-muted"}>{size.price ? formatRupees(size.price) : t("Add price")}</span>
+                        {size.cost && <span className="text-sm text-muted">{t("Cost {amount}", { amount: formatRupees(size.cost) })}</span>}
                       </button>
                     </li>
                   ))}
@@ -91,12 +92,14 @@ function StockSheet({ target, onClose }: { target: Target; onClose: () => void }
   const [size, setSize] = useState(target.size);
   const [reason, setReason] = useState<(typeof REASONS)[number]["reason"]>("count");
   const [quantity, setQuantity] = useState("");
-  // Null until it is changed, so the saved price is shown and stays as it is.
+  // Null until it is changed, so what is saved is shown and stays as it is.
+  const [typedCost, setTypedCost] = useState<string | null>(null);
   const [typedPrice, setTypedPrice] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
   const { save, saving, error, setError } = useSave(onClose);
   const stock = products.find((item) => nameKey(item.name) === nameKey(product))?.sizes.find((item) => item.size === cleanSize(size));
   const price = typedPrice ?? (stock?.price ? amountForInput(stock.price) : "");
+  const cost = typedCost ?? (stock?.cost ? amountForInput(stock.cost) : "");
   const title = target.isNew ? t("Add to stock") : withSize(target.product, target.size, t);
   return (
     <Sheet label={title} onClose={onClose}>
@@ -108,9 +111,9 @@ function StockSheet({ target, onClose }: { target: Target; onClose: () => void }
         className="mt-5 space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
-          const pricing = reason === "count" && typedPrice !== null;
+          const pricing = reason === "count" && (typedPrice !== null || typedCost !== null);
           if (quantity === "" && (target.isNew || !pricing)) return setError({ code: "invalid", message: "Enter the number of pieces.", field: "quantity" });
-          save({ method: "POST", url: "/api/stock", body: { id, product, size, reason, quantity: quantity === "" ? null : Number(quantity), price: pricing ? price : undefined }, saved: t("Stock updated") });
+          save({ method: "POST", url: "/api/stock", body: { id, product, size, reason, quantity: quantity === "" ? null : Number(quantity), price: pricing && typedPrice !== null ? price : undefined, cost: pricing && typedCost !== null ? cost : undefined }, saved: t("Stock updated") });
         }}
       >
         {target.isNew ? (
@@ -133,7 +136,10 @@ function StockSheet({ target, onClose }: { target: Target; onClose: () => void }
           )}
         </Field>
         {reason === "count" && (
-          <AmountField label="Selling price per piece" value={price} onChange={setTypedPrice} invalid={error?.field === "price"} hint={target.isNew ? "Filled in for you when you sell it." : "To change only the price, leave the pieces empty."} />
+          <>
+            <AmountField label="Cost price per piece" value={cost} onChange={setTypedCost} invalid={error?.field === "cost"} hint="What you paid for one piece." />
+            <AmountField label="Selling price per piece" value={price} onChange={setTypedPrice} invalid={error?.field === "price"} hint={target.isNew ? "Filled in for you when you sell it." : "To change only the price, leave the pieces empty."} />
+          </>
         )}
         {error && <ErrorNote>{error.message}</ErrorNote>}
         <div className="grid grid-cols-2 gap-3">

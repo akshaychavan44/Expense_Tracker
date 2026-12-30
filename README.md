@@ -42,7 +42,8 @@ outside this project, because OneDrive syncing would damage a running database.
 
 Each mic records one kind of entry: a sale, new stock, a supplier's bill or payment, or a question. The
 mic decides the kind, not the words. In Marathi, `src/lib/marathi.ts` first rewrites the sentence in
-English words. The app asks aloud for a missing size, price or number of pieces, and says what is left.
+English words. The app asks aloud for what is missing (size and price of a sale,
+size, pieces and cost price of new stock), and says what is left.
 
 The browser turns speech into text. Simple, clear sentences are read by `src/lib/voice.ts` on the
 phone. Anything else goes to Gemini (`GEMINI_API_KEY`) as text, with the product and supplier names.

@@ -208,6 +208,17 @@ describe("selling price", () => {
     expect(await stockOf("Jeans", "30")).toMatchObject({ quantity: 4, price: null });
   });
 
+  it("is kept apart from the cost price, which sales never use", async () => {
+    await adjustStock(count(5, { reason: "added", cost: "200" }));
+    expect(await stockOf("Jeans", "30")).toMatchObject({ quantity: 5, price: null, cost: "200.00" });
+    await createSale(sale());
+    expect((await getSalesDay(today())).sales[0]).toMatchObject({ rate: null, amount: "400.00" });
+    await adjustStock(count(5, { price: "400" }));
+    expect(await stockOf("Jeans", "30")).toMatchObject({ price: "400.00", cost: "200.00" });
+    await adjustStock(stockSchema.parse({ id: randomUUID(), product: "Jeans", size: "30", reason: "count", quantity: null, cost: "220" }));
+    expect(await stockOf("Jeans", "30")).toMatchObject({ quantity: 5, price: "400.00", cost: "220.00" });
+  });
+
   it("refuses a wrong price, and an entry that changes nothing", () => {
     const parse = (extra: object) => stockSchema.safeParse({ id: randomUUID(), product: "Jeans", size: "30", reason: "count", quantity: null, ...extra }).success;
     expect(parse({ price: "400" })).toBe(true);

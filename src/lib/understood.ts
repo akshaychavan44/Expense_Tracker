@@ -20,8 +20,8 @@ export type Understood =
 export function fromDraft(draft: VoiceDraft, date: string): Understood {
   if (draft.type === "payment") return { ...draft, date };
   if (draft.type === "stock") {
-    const { product, productMatch, size, quantity, price } = draft;
-    return { type: "stock", items: [{ product, productMatch, size, quantity, price }] };
+    const { product, productMatch, size, quantity, cost, price } = draft;
+    return { type: "stock", items: [{ product, productMatch, size, quantity, cost, price }] };
   }
   const { product, productMatch, size, quantity, amount, tagPrice } = draft;
   const items = [{ product, productMatch, size, quantity, amount, tagPrice }];
@@ -102,7 +102,8 @@ export function fromReply(reply: GeminiReply, heard: readonly string[], catalog:
         size,
         // The reply always has a quantity, so one that was not said is dropped and asked for.
         quantity: numbers.has(quantity * 100) || words.has("dozen") ? quantity : null,
-        price: spokenAmount(reply.items[i].amount),
+        cost: spokenAmount(reply.items[i].amount),
+        price: spokenAmount(reply.items[i].tag_price),
       })),
     };
   }

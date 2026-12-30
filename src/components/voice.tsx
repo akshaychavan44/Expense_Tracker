@@ -42,7 +42,7 @@ const MOST_QUESTIONS = 4;
 /** One mic for each kind of entry, so that a sale is never taken for new stock. */
 export const MICS = {
   sale: { label: "Sell", hint: "Record a sale", icon: ShoppingBag, look: "bg-sale-tint", examples: ["2 jeans", "Jeans size 30, 400 rupees", "2 jeans 800 and 1 shirt 350"] },
-  stock: { label: "Add to stock", hint: "New pieces on the shelf", icon: Package, look: "bg-sky", examples: ["10 jeans", "10 jeans size 30, 400 rupees each"] },
+  stock: { label: "Add to stock", hint: "New pieces on the shelf", icon: Package, look: "bg-sky", examples: ["10 jeans", "10 jeans size 30, cost price 200"] },
   supplier: { label: "Bill or payment", hint: "For a supplier", icon: Truck, look: "bg-purchase-tint", examples: ["Bought 20 jeans from Sharma, 6,000", "Paid Sharma 5,000 cash"] },
   ask: { label: "Ask a question", hint: "Sales, stock, summary or help", icon: MessageCircleQuestionMark, look: "bg-paper", examples: ["Show today's sale", "Today summary", "Which size sells most?", "How many jeans are left?", "What features do you have?"] },
 } as const;

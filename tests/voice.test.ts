@@ -111,7 +111,7 @@ it("prefers the version of the speech that names a known product", () => {
 describe("one mic for each kind of entry", () => {
   it.each(["2 jeans size 30 400 rupees", "add 2 jeans size 30 400 rupees", "bought 2 jeans size 30 400 rupees", "2 jeans size 30 stock 400 rupees"])("%s", (text) => {
     expect(parseVoice(text, catalog, "sale")).toMatchObject({ type: "sale", product: "Jeans", quantity: 2, size: "30", amount: "400.00" });
-    expect(parseVoice(text, catalog, "stock")).toMatchObject({ type: "stock", product: "Jeans", quantity: 2, size: "30", price: "400.00" });
+    expect(parseVoice(text, catalog, "stock")).toMatchObject({ type: "stock", product: "Jeans", quantity: 2, size: "30", cost: "400.00", price: null });
   });
 
   it("keeps suppliers apart from sales", () => {
@@ -119,5 +119,24 @@ describe("one mic for each kind of entry", () => {
     expect(parseVoice("jeans", catalog, "stock")).toMatchObject({ type: "stock", quantity: null });
     expect(parseVoice("paid sharma 500", catalog, "supplier")).toMatchObject({ type: "payment" });
     expect(parseVoice("20 jeans from sharma 6000", catalog, "supplier")).toMatchObject({ type: "purchase", supplierId: "sharma traders" });
+  });
+});
+
+describe("cost and selling price while adding stock", () => {
+  it.each([
+    ["10 jeans size 30 200", "200.00", null],
+    ["10 jeans size 30 cost price 200", "200.00", null],
+    ["10 jeans size 30 cost 80", "80.00", null],
+    ["10 jeans size 30 cost price is 200 rupees each", "200.00", null],
+    ["10 jeans size 30 cost price of one piece is 200", "200.00", null],
+    ["10 jeans size 30 buying price 200", "200.00", null],
+    ["10 jeans size 30 purchase price rs 200", "200.00", null],
+    ["bought 10 jeans size 30 200 rupees each", "200.00", null],
+    ["10 jeans size 30 cost price 200 selling price 400", "200.00", "400.00"],
+    ["10 jeans size 30 selling price 400 cost 200", "200.00", "400.00"],
+    ["10 jeans size 30 200 rupees mrp 500", "200.00", "500.00"],
+    ["10 jeans size 30 selling price 400", null, "400.00"],
+  ])("%s", (text, cost, price) => {
+    expect(parseVoice(text, catalog, "stock")).toMatchObject({ product: "Jeans", productMatch: "exact", quantity: 10, size: "30", cost, price });
   });
 });

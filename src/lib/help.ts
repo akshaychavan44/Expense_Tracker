@@ -42,8 +42,8 @@ export const HELP: Record<HelpTopic, string[]> = {
     "Tap a supplier to see all bills, payments and the amount you owe.",
   ],
   stock: [
-    "To add new pieces, tap the Add to stock mic and say, for example: 10 jeans size 30.",
-    "To set the stock or the selling price, open Stock and tap a size.",
+    "To add new pieces, tap the Add to stock mic and say, for example: 10 jeans size 30, 200 rupees. The price you say is the cost price.",
+    "To set the stock, the cost price or the selling price, open Stock and tap a size.",
     "Choose Counted, enter the pieces on the shelf, and tap Save.",
     "Use Damaged or Sent back to remove pieces. Sales and bills change the stock by themselves.",
   ],

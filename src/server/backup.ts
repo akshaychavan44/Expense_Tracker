@@ -35,7 +35,7 @@ const backupSchema = z.object({
   app: z.literal(APP),
   version: z.literal(VERSION),
   products: z.array(z.object({ id, name: z.string(), nameKey: z.string().min(1), createdAt: when })),
-  variants: z.array(z.object({ id, productId: id, size: z.string(), price: money.nullable().default(null), createdAt: when })),
+  variants: z.array(z.object({ id, productId: id, size: z.string(), price: money.nullable().default(null), cost: money.nullable().default(null), createdAt: when })),
   suppliers: z.array(
     z.object({
       id,

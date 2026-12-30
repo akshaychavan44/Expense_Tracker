@@ -26,6 +26,7 @@ async function adjustOne(tx: Tx, input: StockInput): Promise<void> {
   if (repeat) return;
 
   if (input.price !== undefined) await tx.update(variants).set({ price: input.price }).where(eq(variants.id, variantId));
+  if (input.cost !== undefined) await tx.update(variants).set({ cost: input.cost }).where(eq(variants.id, variantId));
   if (input.quantity === null) return;
 
   let quantityChange = -input.quantity;

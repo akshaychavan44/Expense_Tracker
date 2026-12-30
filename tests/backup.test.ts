@@ -34,7 +34,7 @@ const count = (quantity: number, extra: object = {}) =>
 
 async function fillShop() {
   const { id } = await createSupplier({ name: "Sharma Traders", phone: "98220 00000", openingBalance: "5000.00" });
-  await adjustStock(count(5, { price: "400" }));
+  await adjustStock(count(5, { price: "400", cost: "250" }));
   await createPurchase(
     purchaseSchema.parse({
       id: randomUUID(), supplier: { id }, billNumber: "142", date: today(), total: "10000",
@@ -103,7 +103,7 @@ describe("backup", () => {
     await restoreBackup(file);
     expect(await listSuppliers()).toMatchObject([{ balance: "7000.00" }]);
     expect((await getSalesDay(today())).dayTotal).toBe("1300.50");
-    expect((await getSheets()).find((sheet) => sheet.name === "Stock")!.rows).toContainEqual(["jeans", "30", 22, null]);
+    expect((await getSheets()).find((sheet) => sheet.name === "Stock")!.rows).toContainEqual(["jeans", "30", 22, null, null]);
   });
 
   it("does not contain the login", async () => {
@@ -129,7 +129,7 @@ describe("backup", () => {
     // Files from before tag prices and deleted suppliers must keep working.
     for (const entry of good.sales) for (const item of entry.items) delete item.tagPrice;
     for (const supplier of good.suppliers) delete supplier.deletedAt;
-    for (const variant of good.variants) delete variant.price;
+    for (const variant of good.variants) { delete variant.price; delete variant.cost; }
     // A phone may unpack the file by itself.
     await wipe();
     expect(await restoreBackup(Buffer.from(JSON.stringify(good)))).toMatchObject({ sales: 3 });
@@ -155,7 +155,7 @@ it("writes an Excel file with every sheet", async () => {
     ["Sales", 2], ["Suppliers", 1], ["Bills", 1], ["Bill items", 2], ["Payments", 1], ["Stock", 3],
   ]);
   expect(sheets[1].rows).toEqual([["Sharma Traders", "98220 00000", 5000, 10000, 8000, 7000]]);
-  expect(sheets[5].rows).toContainEqual(["Jeans", "30", 23, 400]);
+  expect(sheets[5].rows).toContainEqual(["Jeans", "30", 23, 400, 250]);
   const file = await createExcel();
   expect([...file.slice(0, 2)]).toEqual([0x50, 0x4b]);
 });

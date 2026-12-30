@@ -51,7 +51,7 @@ const properties = {
         size: { type: "string", description: "Empty when not said" },
         quantity: { type: "integer" },
         amount: number,
-        tag_price: { ...number, description: "Price printed on the tag of a sold item, only when said" },
+        tag_price: { ...number, description: "For a sale, the price printed on the tag. For stock, the selling price. Only when said" },
         amount_is: { type: "string", enum: ["total", "each"] },
       },
       required: ["product", "size", "quantity", "amount", "tag_price", "amount_is"],
@@ -82,10 +82,10 @@ Entries
 - sale: sold to a customer. One item per product and size mentioned.
 - purchase: bought from a supplier. "bill_total" only if a total for the whole bill was said. "paid" is money paid with this purchase.
 - payment: money given to a supplier for what is owed. "paid" is the amount.
-- stock: putting pieces on the shelf without naming a supplier, such as "add 10 jeans to stock" or "स्टॉकमध्ये दहा जीन्स टाका". One item per product and size. "amount" is then the selling price of one piece, with amount_is "each".
+- stock: putting pieces on the shelf without naming a supplier, such as "add 10 jeans to stock" or "स्टॉकमध्ये दहा जीन्स टाका". One item per product and size. "amount" is then the cost price: what the shop paid for one piece, with amount_is "each". A plain price is the cost price. Only a price called selling price, tag price or MRP goes in tag_price.
 - Quantity is 1 when not said. A dozen is 12.
 - "amount" is the money said for that item, exactly as said. Do not multiply, add or estimate. Use amount_is "each" for a price per piece. Use null when no price was said. Never invent a price.
-- tag_price is for sales: the printed price, called tag price, MRP or rate, when the amount paid is said as well. "Shirt 12 rate 500, 350" is tag_price 500 and amount 350. With only one price, that price is the amount and tag_price is null.
+- In a sale, tag_price is the printed price, called tag price, MRP or rate, when the amount paid is said as well. "Shirt 12 rate 500, 350" is tag_price 500 and amount 350. With only one price, that price is the amount and tag_price is null.
 - Sizes are usually 12 to 40, ages such as "2-3 years", or letters such as XL.
 - "150" after "2 leggings" is an amount. "Shirt 12 350" is size 12, amount 350.
 

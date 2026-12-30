@@ -70,11 +70,14 @@ export const variants = pgTable(
     size: text("size").notNull().default(""),
     /** Selling price of one piece. Null until the shopkeeper enters it. Past sales keep their own amount. */
     price: money("price"),
+    /** What the shop last paid for one piece. Only for the shopkeeper: sales never use it. */
+    cost: money("cost_price"),
     createdAt: createdAt(),
   },
   (t) => [
     unique("product_variants_product_size").on(t.productId, t.size),
     check("product_variants_price", sql`${t.price} > 0`),
+    check("product_variants_cost_price", sql`${t.cost} > 0`),
   ],
 );
 

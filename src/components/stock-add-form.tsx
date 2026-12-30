@@ -22,7 +22,8 @@ export function StockAddForm({ items, onSaved }: { items: StockDraft[]; onSaved:
       product: item.product,
       size: item.size,
       quantity: item.quantity === null ? "" : String(item.quantity),
-      // Null shows the price already in Stock and leaves it as it is.
+      // Null shows what is already in Stock and leaves it as it is.
+      typedCost: item.cost ? amountForInput(item.cost) : null,
       typedPrice: item.price ? amountForInput(item.price) : null,
       heard: item.productMatch === "guess" ? item.product : null,
     })),
@@ -46,7 +47,7 @@ export function StockAddForm({ items, onSaved }: { items: StockDraft[]; onSaved:
           method: "POST",
           url: "/api/stock/batch",
           body: {
-            stock: lines.map(({ id, product, size, quantity, typedPrice }) => ({ id, product, size, reason: "added", quantity: Number(quantity), price: typedPrice ?? undefined })),
+            stock: lines.map(({ id, product, size, quantity, typedCost, typedPrice }) => ({ id, product, size, reason: "added", quantity: Number(quantity), cost: typedCost ?? undefined, price: typedPrice ?? undefined })),
           },
           saved: t("Stock updated"),
         });
@@ -72,7 +73,8 @@ export function StockAddForm({ items, onSaved }: { items: StockDraft[]; onSaved:
               <SizeField product={line.product} value={line.size} onChange={(size) => change(line.id, { size })} />
               <QuantityField label="Pieces to add" value={line.quantity} onChange={(quantity) => change(line.id, { quantity })} invalid={invalid("quantity")} />
             </div>
-            <AmountField label="Selling price per piece" value={line.typedPrice ?? (saved ? amountForInput(saved) : "")} onChange={(typedPrice) => change(line.id, { typedPrice })} invalid={invalid("price")} hint="Filled in for you when you sell it." />
+            <AmountField label="Cost price per piece" value={line.typedCost ?? (shelf?.cost ? amountForInput(shelf.cost) : "")} onChange={(typedCost) => change(line.id, { typedCost })} invalid={invalid("cost")} hint="What you paid for one piece." />
+            <AmountField label="Selling price per piece (optional)" value={line.typedPrice ?? (saved ? amountForInput(saved) : "")} onChange={(typedPrice) => change(line.id, { typedPrice })} invalid={invalid("price")} hint="Filled in for you when you sell it." />
             {Number(line.quantity) > 0 && <p className="text-muted">{t("{now} in stock now, {n} after this", { now, n: now + Number(line.quantity) })}</p>}
           </section>
         );

@@ -23,8 +23,8 @@ export type SupplierDraft = {
   supplierMatch: "exact" | "guess" | "new" | "none";
 };
 
-/** Pieces to add to what is on the shelf. The price is what one piece sells for. */
-export type StockDraft = Pick<ItemDraft, "product" | "productMatch" | "size"> & { quantity: number | null; price: string | null };
+/** Pieces to add to what is on the shelf. The cost is what the shop paid for one piece, the price what it sells for. */
+export type StockDraft = Pick<ItemDraft, "product" | "productMatch" | "size"> & { quantity: number | null; cost: string | null; price: string | null };
 
 export type VoiceDraft =
   | ({ type: "sale" } & ItemDraft)
@@ -171,7 +171,7 @@ const FILLER = new Set(
   ("sell sells sold sale sales selling bought buy buying purchase purchased purchases received paid pay " +
     "paying payment gave give given of for at the a an to from by in with and please rupee rupees rs cur " +
     "piece pieces pcs pc nos unit units item items pair pairs each per total price amount quantity qty " +
-    "size rate only add put fill insert stock inventory new entry record bill number no i we have today money")
+    "size rate cost costing only add put fill insert stock inventory new entry record bill number no i we have today money")
     .split(" "),
 );
 
@@ -270,6 +270,12 @@ export function parseVoice(raw: string, catalog: VoiceCatalog, purpose?: Purpose
     if (named) size = named[0].replace("double xl", "xxl").replace("triple xl", "xxxl");
   }
 
+  // While adding stock a plain price is the cost. The selling price has to be called that.
+  const labelled = (name: string) => type !== "stock" ? null
+    : take(new RegExp(`\\b(?:${name})(?: (?:of|for) (?:1|a|per) piece)? (?:is |of |at )?(?:cur |rs )?${NUM}(?: rupees?| rs)?(?: each| per piece)?\\b`));
+  const selling = labelled("(?:selling|sell|sale) (?:price|rate)");
+  const cost = labelled("(?:cost|costing|buying|bought|purchase) (?:price|rate)|cost|costing");
+
   const tag = supplier
     ? null
     : take(new RegExp(`\\b(?:tag price|tag|mrp|m r p|marked price|printed price) (?:is |of )?(?:cur |rs )?${NUM}(?: rupees?| rs)?\\b`));
@@ -319,7 +325,7 @@ export function parseVoice(raw: string, catalog: VoiceCatalog, purpose?: Purpose
     tagPrice: toAmount(tagPrice?.[0] ?? null),
   };
   if (type === "stock") {
-    return { type, product: item.product, productMatch: item.productMatch, size: item.size, quantity: counted, price: toAmount(unitPrice ?? tagPrice?.[0] ?? null) };
+    return { type, product: item.product, productMatch: item.productMatch, size: item.size, quantity: counted, cost: toAmount(cost?.[0] ?? unitPrice), price: toAmount(selling?.[0] ?? tagPrice?.[0] ?? null) };
   }
   if (!supplier) return { type: "sale", ...item };
   return { type: "purchase", ...item, ...supplier, billNumber, paidNow, method };
