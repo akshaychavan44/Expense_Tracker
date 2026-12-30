@@ -4,16 +4,18 @@ import { LoaderCircle, Mic, Square, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { addDays, today } from "@/lib/dates";
+import { addAnswer, missingFrom, questionFor, type Missing } from "@/lib/follow-up";
 import { askedHelp, HELP } from "@/lib/help";
 import { askedBook, askedSummary } from "@/lib/summary";
 import { fromDraft, isCertain, type Understood } from "@/lib/understood";
-import { bestVoiceDraft } from "@/lib/voice";
+import { bestVoiceDraft, type ItemDraft } from "@/lib/voice";
 import { useCatalog } from "./catalog";
 import { send } from "./client";
 import { PaymentForm } from "./payment-form";
 import { PurchaseForm } from "./purchase-form";
 import { ReadAloud } from "./read-aloud";
 import { SaleForm } from "./sale-form";
+import { canSay, say } from "./say";
 import { SalesListForm } from "./sales-list-form";
 import { useSpeech } from "./speech";
 import { Button, Sheet } from "./ui";
@@ -24,6 +26,14 @@ export const useVoice = () => useContext(VoiceContext);
 /** Everything except the summary and the sales book, which have their own pages. */
 type Shown = Exclude<Understood, { type: "summary" | "book" }>;
 type Heard = { text: string; result: Shown };
+
+/** A sale that still lacks its size or price, while the app asks for them. */
+type Asking = { question: string; speaking: boolean; listen: () => void; fill: () => void };
+
+/** After this many questions about one sale the form is shown instead. */
+const MOST_QUESTIONS = 2;
+/** Some phones never report that they finished speaking. */
+const LONGEST_QUESTION = 9_000;
 
 const TITLES = { sales: "Check the sale", purchase: "Check the bill", payment: "Check the payment", answer: "Answer", unclear: "Not understood" };
 
@@ -67,8 +77,54 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     return own ? fromDraft(own.draft, today()) : { type: "unclear" };
   }
 
+  const [asking, setAsking] = useState<Asking | null>(null);
+
+  function quiet() {
+    if (canSay()) speechSynthesis.cancel();
+  }
+
+  /** Asks aloud for what is missing, then listens, so nothing has to be tapped. */
+  function ask(item: ItemDraft, missing: Missing, date: string, text: string, asked = 1) {
+    const mine = ++turn.current;
+    speech.cancel();
+    setHeard(null);
+    setThinking("");
+    setBefore("");
+    const question = questionFor(item, missing);
+    const finish = (done: ItemDraft, words: string) => {
+      turn.current++;
+      quiet();
+      speech.cancel();
+      setAsking(null);
+      setHeard({ text: words, result: { type: "sales", items: [done], date } });
+    };
+    const fill = () => finish(item, text);
+    let started = false;
+    const start = () => {
+      if (started || turn.current !== mine) return;
+      started = true;
+      quiet(); // The mic must not hear the app's own voice.
+      setAsking({ question, speaking: false, listen: again, fill });
+      again();
+    };
+    const again = () =>
+      speech.start((alternatives) => {
+        if (turn.current !== mine) return;
+        const words = `${text}, ${alternatives[0]}`;
+        const { item: next, missing: left } = addAnswer(item, missing, alternatives);
+        if ((left.size || left.price) && asked < MOST_QUESTIONS) ask(next, left, date, words, asked + 1);
+        else finish(next, words);
+      });
+    if (!canSay()) return start();
+    setAsking({ question, speaking: true, listen: start, fill });
+    say([question], start);
+    setTimeout(start, LONGEST_QUESTION);
+  }
+
   function listen(prefix = "") {
     const mine = ++turn.current;
+    quiet();
+    setAsking(null);
     setBefore(prefix);
     setHeard(null);
     setThinking("");
@@ -83,12 +139,19 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       else if (result.type === "book") {
         close();
         router.push(`/sales?day=${result.day}`);
-      } else setHeard({ text, result });
+      } else {
+        const only = result.type === "sales" && result.items.length === 1 ? result.items[0] : null;
+        const missing = only && only.productMatch !== "none" ? missingFrom(only, catalog.products) : null;
+        if (only && missing && (missing.size || missing.price)) ask(only, missing, result.type === "sales" ? result.date : today(), text);
+        else setHeard({ text, result });
+      }
     });
   }
   function close() {
     turn.current++;
     setThinking("");
+    setAsking(null);
+    quiet();
     speech.cancel();
     setOpen(false);
     setHeard(null);
@@ -106,7 +169,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
         <Sheet label="Speak an entry" onClose={close}>
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-2xl font-semibold tracking-tight">
-              {heard ? TITLES[heard.result.type] : thinking ? "One moment" : speech.listening ? (before ? "Say the price" : "Listening") : "Speak an entry"}
+              {heard ? TITLES[heard.result.type] : thinking ? "One moment" : asking ? "One more thing" : speech.listening ? (before ? "Say the price" : "Listening") : "Speak an entry"}
             </h2>
             <button type="button" aria-label="Close" onClick={close} className="-mr-2 grid size-12 place-items-center rounded-full hover:bg-denim-tint">
               <X aria-hidden size={24} strokeWidth={1.75} />
@@ -114,13 +177,26 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
           </div>
           {heard ? (
             <Review key={heard.text} heard={heard} onClose={close} onAgain={() => listen()} onPrice={() => listen(heard.text)} />
+          ) : asking ? (
+            <div>
+              <p className="text-center text-2xl font-semibold text-balance">{asking.question}</p>
+              <Listening
+                words={asking.speaking ? "" : speech.words}
+                listening={speech.listening}
+                problem={asking.speaking ? "" : speech.problem}
+                example={asking.speaking ? "Tap the mic to answer now" : "Size 30, 400 rupees"}
+                onStart={asking.listen}
+                onFinish={speech.finish}
+              />
+              <Button look="quiet" className="w-full" onClick={asking.fill}>Type it instead</Button>
+            </div>
           ) : thinking ? (
             <div role="status" className="flex flex-col items-center gap-8 py-14 text-center">
               <LoaderCircle aria-hidden size={52} strokeWidth={1.75} className="animate-spin text-denim" />
               <p className="text-2xl font-medium text-balance">{thinking}</p>
             </div>
           ) : (
-            <Listening words={speech.words} listening={speech.listening} problem={speech.problem} forPrice={before !== ""} onStart={() => listen(before)} onFinish={speech.finish} />
+            <Listening words={speech.words} listening={speech.listening} problem={speech.problem} example={before ? "Four hundred rupees" : undefined} onStart={() => listen(before)} onFinish={speech.finish} />
           )}
         </Sheet>
       )}
@@ -132,14 +208,15 @@ function Listening({
   words,
   listening,
   problem,
-  forPrice,
+  example,
   onStart,
   onFinish,
 }: {
   words: string;
   listening: boolean;
   problem: string;
-  forPrice: boolean;
+  /** What could be said next. Without it, the general examples are shown. */
+  example?: string;
   onStart: () => void;
   onFinish: () => void;
 }) {
@@ -158,8 +235,8 @@ function Listening({
           <p className="text-2xl font-medium text-balance">{words}</p>
         ) : problem ? (
           <p role="alert" className="max-w-[32ch] font-medium text-danger">{problem}</p>
-        ) : forPrice ? (
-          <p className="text-xl">Four hundred rupees</p>
+        ) : example ? (
+          <p className="text-lg text-muted">{example}</p>
         ) : (
           <div className="space-y-1 text-lg text-muted">
             <p>Sell jeans size 30, 400 rupees</p>

@@ -67,7 +67,8 @@ it("skips Gemini only when the phone is certain", () => {
   const certain = (text: string) => isCertain(parseVoice(text, catalog)!);
   expect(certain("sell jeans size 30 400 rupees")).toBe(true);
   expect(certain("paid gupta 500 cash")).toBe(true);
-  for (const unsure of ["sell jeans size 30", "2 jeans 800 and 1 shirt 350", "sell natkat half 250", "sold jeans 400 yesterday", "paid sharma 500"]) {
+  expect(certain("3 jeans sold")).toBe(true);
+  for (const unsure of ["paid gupta", "2 jeans 800 and 1 shirt 350", "sell natkat half 250", "sold jeans 400 yesterday", "paid sharma 500"]) {
     expect(certain(unsure), unsure).toBe(false);
   }
   expect(fromDraft(parseVoice("sell jeans 400 rupees", catalog)!, TODAY)).toMatchObject({ type: "sales", items: [{ product: "Jeans" }], date: TODAY });

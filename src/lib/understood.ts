@@ -24,10 +24,10 @@ export function fromDraft(draft: VoiceDraft, date: string): Understood {
   return { type: "purchase", items, total: amount, billNumber, paidNow, method, date, supplierId, supplierName, supplierMatch };
 }
 
-/** Clear enough to skip Gemini: every name is known, exactly as said, and there is a price. */
+/** Clear enough to skip Gemini: every name is known, exactly as said. A sale may lack its price, which the app asks for. */
 export function isCertain(draft: VoiceDraft): boolean {
   return (
-    draft.amount !== null &&
+    (draft.type === "sale" || draft.amount !== null) &&
     (draft.type === "payment" || draft.productMatch === "exact") &&
     (draft.type === "sale" || draft.supplierMatch === "exact")
   );
