@@ -13,10 +13,13 @@ export type Activity = {
   date: string;
 };
 
+/** Entries may wait this long for a backup before the home screen mentions it. */
+const BACKUP_DAYS = 7;
+
 export async function getDashboard() {
   const db = getDb();
   const [totals, activity] = await Promise.all([
-    db.execute<{ sold: string; soldPieces: number; owed: string; owedTo: number; stock: number }>(sql`
+    db.execute<{ sold: string; soldPieces: number; owed: string; owedTo: number; stock: number; backupDue: boolean }>(sql`
       select
         (select coalesce(sum(i.amount), 0)::numeric(12,2)::text from sales s join sale_items i on i.sale_id = s.id
           where s.sale_date = ${today()} and s.deleted_at is null) as sold,
@@ -25,7 +28,15 @@ export async function getDashboard() {
         -- An advance paid to one supplier does not reduce what is owed to another.
         (select coalesce(sum(greatest(balance, 0)), 0)::numeric(12,2)::text from supplier_balances) as owed,
         (select count(*)::int from supplier_balances where balance > 0) as "owedTo",
-        (select coalesce(sum(greatest(quantity, 0)), 0)::int from variant_stock where tracked = 1) as stock`),
+        (select coalesce(sum(greatest(quantity, 0)), 0)::int from variant_stock where tracked = 1) as stock,
+        exists (
+          select 1 from (
+            select created_at from sales union all select created_at from purchases
+            union all select created_at from supplier_payments
+          ) entries
+          where created_at < now() - ${BACKUP_DAYS} * interval '1 day'
+            and created_at > coalesce((select max(last_backup_at) from users), '-infinity')
+        ) as "backupDue"`),
     db.execute<Activity>(sql`
       select id, kind, title, detail, quantity, amount::text as amount, day::text as date from (
         (select s.id, 'sale' as kind, p.name as title, v.size as detail, i.quantity, i.amount,

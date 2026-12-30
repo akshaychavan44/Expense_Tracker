@@ -1,0 +1,35 @@
+// Runs in each live build: shows in the build log whether Gemini still answers, and how it
+// reads some made-up sentences. A failure never stops the build, because the app works without it.
+import { askGemini } from "../src/lib/gemini.ts";
+
+const key = process.env.GEMINI_API_KEY;
+const products = ["Jeans", "Natkhat full", "Natkhat half", "Leggings", "Shirt", "Two Kids"];
+const suppliers = ["Sharma Traders", "Gupta Garments"];
+const sentences = [
+  ["sell nut cut half 250 rupees"],
+  ["2 jeans size 30 800, 1 shirt size 12 350 and leggings 150"],
+  ["sold 3 leggings 75 each"],
+  ["sell jeans size 30"],
+  ["bought 10 shirts size 12 for 2000 and 5 jeans size 30 for 1500 from sharma paid 1000 cash"],
+  ["gave gupta five thousand by phone pay yesterday"],
+  ["which size sells most this month"],
+  ["who do I owe the most"],
+  ["how many jeans are left"],
+];
+
+if (!key) {
+  console.log("Gemini check: no key here, the app uses its own voice reading.");
+} else {
+  await Promise.all(
+    sentences.map(async (heard) => {
+      const start = Date.now();
+      try {
+        const reply = await askGemini(key, { heard, products, suppliers, today: "2026-12-30" });
+        const said = Object.entries(reply).filter(([, v]) => v !== null && v !== "none" && !(Array.isArray(v) && !v.length));
+        console.log(`Gemini check: "${heard[0]}" -> ${JSON.stringify(Object.fromEntries(said))} (${Date.now() - start} ms)`);
+      } catch (error) {
+        console.log(`Gemini check: "${heard[0]}" FAILED: ${error.message}`);
+      }
+    }),
+  );
+}

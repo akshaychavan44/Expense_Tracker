@@ -16,13 +16,14 @@ export async function send<T = object>(
   method: "POST" | "PUT" | "DELETE",
   url: string,
   body: object = {},
+  timeout = 20_000,
 ): Promise<{ data: T; error: null } | { data: null; error: SaveError }> {
   try {
     const response = await fetch(url, {
       method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(timeout),
     });
     const result = await response.json();
     return response.ok ? { data: result as T, error: null } : { data: null, error: result.error };

@@ -34,6 +34,8 @@ export const users = pgTable(
     lockedUntil: timestamp("locked_until", { withTimezone: true }),
     /** Always 1, and unique: the shop has exactly one owner login. */
     singleton: integer("singleton").notNull().default(1).unique(),
+    /** When the owner last downloaded a backup file. */
+    lastBackupAt: timestamp("last_backup_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [check("users_singleton", sql`${t.singleton} = 1`)],

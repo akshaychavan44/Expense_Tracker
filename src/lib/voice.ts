@@ -7,7 +7,7 @@ import { cleanSize, findName, nameWords, type Named } from "./names";
 
 export type Method = "cash" | "upi" | "bank";
 
-type ItemDraft = {
+export type ItemDraft = {
   product: string;
   /** "guess" means a known product that only sounded like what was said. */
   productMatch: "exact" | "guess" | "new" | "none";
@@ -15,7 +15,7 @@ type ItemDraft = {
   quantity: number;
   amount: string | null;
 };
-type SupplierDraft = {
+export type SupplierDraft = {
   supplierId: string | null;
   supplierName: string;
   supplierMatch: "exact" | "guess" | "new" | "none";
@@ -288,6 +288,15 @@ export function parseVoice(raw: string, catalog: VoiceCatalog): VoiceDraft | nul
   };
   if (!supplier) return { type: "sale", ...item };
   return { type: "purchase", ...item, ...supplier, billNumber, paidNow, method };
+}
+
+/** Every number said, in paise. Used to refuse a price that nobody spoke. */
+export function spokenNumbers(alternatives: readonly string[]): Set<number> {
+  const found = alternatives.flatMap((text) => numbersToDigits(normalise(text)).match(/\d+(?:\.\d{1,2})?/g) ?? []);
+  return new Set(found.flatMap((number) => {
+    const amount = parseAmount(number);
+    return amount ? [toPaise(amount)] : [];
+  }));
 }
 
 /** Speech recognition offers a few versions of what it heard. Pick the most useful one. */

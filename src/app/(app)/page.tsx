@@ -1,4 +1,4 @@
-import { ChevronRight, HandCoins, Settings2, ShoppingBag, Truck, Users, Volume2 } from "lucide-react";
+import { ChevronRight, DatabaseBackup, HandCoins, Settings2, ShoppingBag, Truck, Users, Volume2 } from "lucide-react";
 import Link from "next/link";
 import { buttonClass } from "@/components/button-class";
 import { METHOD_NAMES } from "@/components/method-names";
@@ -35,6 +35,14 @@ export default async function HomePage() {
           <Settings2 aria-hidden size={22} strokeWidth={1.75} />
         </Link>
       </header>
+
+      {home.backupDue && (
+        <Link href="/backup" className="mb-4 flex min-h-14 items-center gap-3 rounded-2xl bg-purchase-tint px-4 font-medium text-purchase hover:brightness-95">
+          <DatabaseBackup aria-hidden size={22} strokeWidth={1.75} className="shrink-0" />
+          <span className="grow">Over a week without a backup. Save one now.</span>
+          <ChevronRight aria-hidden size={20} className="shrink-0" />
+        </Link>
+      )}
 
       <Link href="/sales" className="stitched block rounded-[22px] bg-denim px-7 py-7 text-white hover:bg-denim-deep active:bg-denim-deep">
         <span className="block text-lg text-white/85">Sold today</span>

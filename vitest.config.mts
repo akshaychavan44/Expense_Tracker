@@ -11,5 +11,10 @@ export default defineConfig({
       "server-only": local("./tests/empty.ts"),
     },
   },
-  test: { include: ["tests/**/*.test.ts"], globalSetup: "./tests/global-setup.mjs" },
+  test: {
+    include: ["tests/**/*.test.ts"],
+    globalSetup: "./tests/global-setup.mjs",
+    // The files share one test database, so they must not run at the same time.
+    fileParallelism: false,
+  },
 });

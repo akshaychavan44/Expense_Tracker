@@ -36,6 +36,21 @@ outside this project, because OneDrive syncing would damage a running database.
 - Saying "today summary" lists what was sold and the pieces left now, and reads it aloud.
 - Deleted entries are hidden and left out of totals, but stay in the database (`deleted_at`).
 
+## Voice
+
+The browser turns speech into text. Simple, clear sentences are read by `src/lib/voice.ts` on the
+phone. Anything else goes to Gemini (`GEMINI_API_KEY`) as text, with the product and supplier names.
+Gemini only sorts words into fields or picks a question; all sums come from the database, and a price
+that was not spoken is dropped. If Gemini fails, the phone's own reading is used. Each live build
+prints a "Gemini check" with made-up sentences.
+
+## Backup
+
+The Backup page downloads every record as one file, `khata-backup-<date>.json.gz`. The login is not in
+it. Restoring a file adds back entries that are missing and leaves everything else as it is, so it is
+safe to repeat, and it does not undo edits or deletions. The Excel file is for reading and cannot be
+restored.
+
 ## The live site (Vercel and Neon)
 
 Every push to `main` updates the live site. The build first brings the live database's tables up to

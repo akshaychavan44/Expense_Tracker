@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { today } from "@/lib/dates";
+import { formatDay, today } from "@/lib/dates";
 import { amountForInput, formatRupees, parseAmount } from "@/lib/money";
 import { cleanSize, nameKey } from "@/lib/names";
 import { useCatalog } from "./catalog";
@@ -25,12 +25,13 @@ function useStockNote(product: string, size: string, quantity: number, editing: 
   return { low: false, text: `${stock.quantity} in stock, ${stock.quantity - quantity} left after this` };
 }
 
-function SaleSummary({ product, size, quantity, amount, check }: { product: string; size: string; quantity: string; amount: string | null; check?: boolean }) {
+function SaleSummary({ product, size, quantity, amount, date, check }: { product: string; size: string; quantity: string; amount: string | null; date: string; check?: boolean }) {
   const parsed = amount && parseAmount(amount);
   return (
     <div className="text-center">
       <p className="text-3xl leading-tight font-semibold tracking-tight text-balance">{product}</p>
       <p className="mt-1 text-xl text-muted">{size ? `Size ${size}, ` : ""}{pieces(Number(quantity))}</p>
+      {date !== today() && <p className="mt-1 text-lg font-medium text-purchase">{formatDay(date)}</p>}
       {check && <p className="mt-2 font-medium text-purchase">Check this name. It sounded close.</p>}
       {parsed && <p className="money mt-4 text-6xl leading-none">{formatRupees(parsed)}</p>}
     </div>
@@ -90,7 +91,7 @@ export function SaleForm({
     >
       <div className="eyelet space-y-5 rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgb(27_29_41/0.06),0_12px_28px_-16px_rgb(27_29_41/0.25)]">
         {short ? (
-          <SaleSummary product={product} size={size} quantity={quantity} amount={askAmount ? null : amount} check={checkProduct} />
+          <SaleSummary product={product} size={size} quantity={quantity} amount={askAmount ? null : amount} date={date} check={checkProduct} />
         ) : (
           <>
             <ProductField value={product} onChange={setProduct} check={checkProduct && product === initial?.product} invalid={error?.field === "product"} />

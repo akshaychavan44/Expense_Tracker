@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getDb, type Tx } from "@/db";
 import { products, saleItems, sales, variants } from "@/db/schema";
 import type { SaleInput } from "@/lib/schemas";
 import type { SoldItem } from "@/lib/summary";
@@ -16,19 +16,28 @@ export type SaleRow = {
   createdAt: string;
 };
 
+async function insertSale(tx: Tx, input: SaleInput): Promise<void> {
+  // The id comes from the phone. A second tap or a network retry finds it already saved.
+  const inserted = await tx
+    .insert(sales)
+    .values({ id: input.id, saleDate: input.date })
+    .onConflictDoNothing()
+    .returning({ id: sales.id });
+  if (inserted.length === 0) return;
+  const variantId = await findOrCreateVariant(tx, input.product, input.size);
+  await tx
+    .insert(saleItems)
+    .values({ saleId: input.id, variantId, quantity: input.quantity, amount: input.amount });
+}
+
 export async function createSale(input: SaleInput): Promise<void> {
+  await createSales([input]);
+}
+
+/** Saves all of them or, if anything goes wrong, none. */
+export async function createSales(inputs: SaleInput[]): Promise<void> {
   await getDb().transaction(async (tx) => {
-    // The id comes from the phone. A second tap or a network retry finds it already saved.
-    const inserted = await tx
-      .insert(sales)
-      .values({ id: input.id, saleDate: input.date })
-      .onConflictDoNothing()
-      .returning({ id: sales.id });
-    if (inserted.length === 0) return;
-    const variantId = await findOrCreateVariant(tx, input.product, input.size);
-    await tx
-      .insert(saleItems)
-      .values({ saleId: input.id, variantId, quantity: input.quantity, amount: input.amount });
+    for (const input of inputs) await insertSale(tx, input);
   });
 }
 

@@ -18,10 +18,9 @@ function checkOrigin(request: Request) {
   }
 }
 
-/** Shared steps of every API route: same-site check, login check, validation, errors. */
-export function handler<Schema extends z.ZodType, Params = unknown>(
-  schema: Schema,
-  run: (input: z.output<Schema>, params: Params) => Promise<object | void>,
+/** Shared steps of every API route: same-site check, login check, errors. */
+export function guarded<Params = unknown>(
+  run: (request: Request, params: Params) => Promise<Response>,
   options: { public?: boolean } = {},
 ) {
   return async (request: Request, context: { params: Promise<Params> }) => {
@@ -30,20 +29,42 @@ export function handler<Schema extends z.ZodType, Params = unknown>(
       if (!options.public && !(await getUser())) {
         throw new AppError(401, "logged_out", "You are logged out. Log in and try again.");
       }
-      const body: unknown = await request.json().catch(() => null);
-      const parsed = schema.safeParse(body);
-      if (!parsed.success) {
-        const issue = parsed.error.issues[0];
-        throw new AppError(400, "invalid", issue.message, { field: issue.path.join(".") });
-      }
-      const result = await run(parsed.data, await context.params);
-      return Response.json({ ok: true, ...result });
+      return await run(request, await context.params);
     } catch (error) {
       if (error instanceof AppError) return fail(error);
       console.error(error);
-      return fail(new AppError(500, "server", "Could not save. Check the internet and try again."));
+      return fail(new AppError(500, "server", "Something went wrong on our side. Try again."));
     }
   };
+}
+
+/** Sends a file in pieces: Vercel refuses whole responses above 4.5 MB. */
+export function fileResponse(bytes: Uint8Array<ArrayBuffer>, name: string, type: string): Response {
+  return new Response(new Blob([bytes]).stream(), {
+    headers: {
+      "Content-Type": type,
+      "Content-Disposition": `attachment; filename="${name}"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+/** A route that takes checked JSON and answers with JSON. */
+export function handler<Schema extends z.ZodType, Params = unknown>(
+  schema: Schema,
+  run: (input: z.output<Schema>, params: Params) => Promise<object | void>,
+  options: { public?: boolean } = {},
+) {
+  return guarded<Params>(async (request, params) => {
+    const body: unknown = await request.json().catch(() => null);
+    const parsed = schema.safeParse(body);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      throw new AppError(400, "invalid", issue.message, { field: issue.path.join(".") });
+    }
+    const result = await run(parsed.data, params);
+    return Response.json({ ok: true, ...result });
+  }, options);
 }
 
 const uuid = z.uuid();

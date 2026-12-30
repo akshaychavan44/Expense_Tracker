@@ -1,24 +1,30 @@
 "use client";
 
-import { Mic, Square, X } from "lucide-react";
+import { LoaderCircle, Mic, Square, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { addDays, today } from "@/lib/dates";
 import { askedSummary } from "@/lib/summary";
-import { bestVoiceDraft, type VoiceDraft } from "@/lib/voice";
+import { fromDraft, isCertain, type Understood } from "@/lib/understood";
+import { bestVoiceDraft } from "@/lib/voice";
 import { useCatalog } from "./catalog";
+import { send } from "./client";
 import { PaymentForm } from "./payment-form";
 import { PurchaseForm } from "./purchase-form";
+import { ReadAloud } from "./read-aloud";
 import { SaleForm } from "./sale-form";
+import { SalesListForm } from "./sales-list-form";
 import { useSpeech } from "./speech";
 import { Button, Sheet } from "./ui";
 
 const VoiceContext = createContext<() => void>(() => {});
 export const useVoice = () => useContext(VoiceContext);
 
-type Heard = { text: string; draft: VoiceDraft };
+/** Everything except a summary, which has its own page. */
+type Shown = Exclude<Understood, { type: "summary" }>;
+type Heard = { text: string; result: Shown };
 
-const TITLES = { sale: "Check the sale", purchase: "Check the bill", payment: "Check the payment" };
+const TITLES = { sales: "Check the sale", purchase: "Check the bill", payment: "Check the payment", answer: "Answer", unclear: "Not understood" };
 
 export function VoiceProvider({ children }: { children: ReactNode }) {
   const catalog = useCatalog();
@@ -30,24 +36,49 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   const speech = useSpeech();
   const router = useRouter();
 
+  const [thinking, setThinking] = useState("");
+  /** Changes with every new sentence, so a late answer to an old one is ignored. */
+  const turn = useRef(0);
+
+  function openSummary(day: string) {
+    close();
+    // A new number each time, so asking again reads it out again.
+    router.push(`/summary?day=${day}&read=${Date.now()}`);
+  }
+
+  /** The phone reads clear sentences itself. Gemini gets the rest, with the phone as backup. */
+  async function read(alternatives: string[]): Promise<Understood> {
+    const own = bestVoiceDraft(alternatives, catalog);
+    const asked = askedSummary(alternatives);
+    const summary = asked && { type: "summary" as const, day: asked === "today" ? today() : addDays(today(), -1) };
+    if (summary && alternatives.some((text) => /^\W*(today|yesterday)?\W*s?\W*summar\w*\W*$/i.test(text))) return summary;
+    if (!asked && own && isCertain(own.draft)) return fromDraft(own.draft, today());
+    const heard = alternatives.map((text) => text.trim().slice(0, 500)).filter(Boolean).slice(0, 5);
+    const { data } = await send<Understood>("POST", "/api/voice", { heard }, 10_000);
+    if (data && data.type !== "unclear") return data;
+    if (summary) return summary;
+    return own ? fromDraft(own.draft, today()) : { type: "unclear" };
+  }
+
   function listen(prefix = "") {
+    const mine = ++turn.current;
     setBefore(prefix);
     setHeard(null);
-    speech.start((alternatives) => {
-      const asked = prefix ? null : askedSummary(alternatives);
-      if (asked) {
-        close();
-        const day = asked === "today" ? today() : addDays(today(), -1);
-        // A new number each time, so asking again reads it out again.
-        router.push(`/summary?day=${day}&read=${Date.now()}`);
-        return;
-      }
+    setThinking("");
+    speech.start(async (alternatives) => {
       const texts = prefix ? alternatives.map((text) => `${prefix} ${text} rupees`) : alternatives;
-      const best = bestVoiceDraft(texts, catalog);
-      if (best) setHeard(prefix ? { ...best, text: `${prefix}, ${alternatives[0]}` } : best);
+      const text = prefix ? `${prefix}, ${alternatives[0]}` : alternatives[0];
+      setThinking(text);
+      const result = await read(texts);
+      if (turn.current !== mine) return;
+      setThinking("");
+      if (result.type === "summary") openSummary(result.day);
+      else setHeard({ text, result });
     });
   }
   function close() {
+    turn.current++;
+    setThinking("");
     speech.cancel();
     setOpen(false);
     setHeard(null);
@@ -65,7 +96,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
         <Sheet label="Speak an entry" onClose={close}>
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-2xl font-semibold tracking-tight">
-              {heard ? TITLES[heard.draft.type] : speech.listening ? (before ? "Say the price" : "Listening") : "Speak an entry"}
+              {heard ? TITLES[heard.result.type] : thinking ? "One moment" : speech.listening ? (before ? "Say the price" : "Listening") : "Speak an entry"}
             </h2>
             <button type="button" aria-label="Close" onClick={close} className="-mr-2 grid size-12 place-items-center rounded-full hover:bg-denim-tint">
               <X aria-hidden size={24} strokeWidth={1.75} />
@@ -73,6 +104,11 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
           </div>
           {heard ? (
             <Review key={heard.text} heard={heard} onClose={close} onAgain={() => listen()} onPrice={() => listen(heard.text)} />
+          ) : thinking ? (
+            <div role="status" className="flex flex-col items-center gap-8 py-14 text-center">
+              <LoaderCircle aria-hidden size={52} strokeWidth={1.75} className="animate-spin text-denim" />
+              <p className="text-2xl font-medium text-balance">{thinking}</p>
+            </div>
           ) : (
             <Listening words={speech.words} listening={speech.listening} problem={speech.problem} forPrice={before !== ""} onStart={() => listen(before)} onFinish={speech.finish} />
           )}
@@ -120,6 +156,7 @@ function Listening({
             <p>Bought 20 jeans from Sharma, 6,000</p>
             <p>Paid Sharma 5,000 cash</p>
             <p>Today summary</p>
+            <p>Which size sells most?</p>
           </div>
         )}
       </div>
@@ -129,8 +166,13 @@ function Listening({
 
 function Review({ heard, onClose, onAgain, onPrice }: { heard: Heard; onClose: () => void; onAgain: () => void; onPrice: () => void }) {
   const router = useRouter();
-  const { draft } = heard;
-  const date = today();
+  const { result } = heard;
+  const single = result.type === "sales" && result.items.length === 1 ? result.items[0] : null;
+  const noPrice = single ? !single.amount : result.type === "payment" ? !result.amount : false;
+  const openSupplier = (supplierId: string) => {
+    onClose();
+    router.push(`/suppliers/${supplierId}`);
+  };
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
@@ -139,43 +181,37 @@ function Review({ heard, onClose, onAgain, onPrice }: { heard: Heard; onClose: (
           <Mic aria-hidden size={18} /> Again
         </button>
       </div>
-      {!draft.amount && (
+      {noPrice && (
         <Button look="quiet" onClick={onPrice} className="w-full">
           <Mic aria-hidden size={20} /> Say the price
         </Button>
       )}
-      {draft.type === "sale" && (
-        <SaleForm initial={{ ...draft, date }} checkProduct={draft.productMatch === "guess"} summary={draft.productMatch !== "none"} onSaved={onClose} />
+      {single && result.type === "sales" && (
+        <SaleForm initial={{ ...single, date: result.date }} checkProduct={single.productMatch === "guess"} summary={single.productMatch !== "none"} onSaved={onClose} />
       )}
-      {draft.type === "purchase" && (
+      {!single && result.type === "sales" && <SalesListForm items={result.items} date={result.date} onSaved={onClose} />}
+      {result.type === "purchase" && (
         <PurchaseForm
-          initial={{
-            supplier: draft.supplierName,
-            billNumber: draft.billNumber,
-            date,
-            items: [draft],
-            total: draft.amount,
-            paidNow: draft.paidNow,
-            method: draft.method,
-          }}
-          checkSupplier={draft.supplierMatch === "guess"}
-          checkProduct={draft.productMatch === "guess"}
-          onSaved={({ supplierId }) => {
-            onClose();
-            router.push(`/suppliers/${supplierId}`);
-          }}
+          initial={{ ...result, supplier: result.supplierName }}
+          checkSupplier={result.supplierMatch === "guess"}
+          checkProduct={result.items.some((item) => item.productMatch === "guess")}
+          onSaved={({ supplierId }) => openSupplier(supplierId)}
         />
       )}
-      {draft.type === "payment" && (
-        <PaymentForm
-          initial={{ supplier: draft.supplierName, amount: draft.amount, method: draft.method, date }}
-          checkSupplier={draft.supplierMatch === "guess"}
-          onSaved={(supplierId) => {
-            onClose();
-            router.push(`/suppliers/${supplierId}`);
-          }}
-        />
+      {result.type === "payment" && (
+        <PaymentForm initial={{ ...result, supplier: result.supplierName }} checkSupplier={result.supplierMatch === "guess"} onSaved={openSupplier} />
       )}
+      {result.type === "answer" && (
+        <>
+          <div className="space-y-2 rounded-2xl bg-white p-5">
+            {result.sentences.map((sentence, index) => (
+              <p key={index} className={index === 0 ? "text-2xl leading-snug font-semibold" : "text-lg"}>{sentence}</p>
+            ))}
+          </div>
+          <ReadAloud sentences={result.sentences.map((sentence) => sentence.replace(/₹([\d,.]*\d)/g, (_, amount) => `${amount.replace(/,/g, "")} rupees`))} startNow />
+        </>
+      )}
+      {result.type === "unclear" && <p className="rounded-2xl bg-white p-5 text-lg">Say what you sold, bought or paid, or ask about sales, stock or suppliers.</p>}
     </div>
   );
 }
