@@ -1,0 +1,95 @@
+import type { HelpTopic } from "./gemini";
+
+/** What the app says about itself. Keep this in step with what the app really does. */
+export const HELP: Record<HelpTopic, string[]> = {
+  features: [
+    "Here is what I can do.",
+    "Record sales, one or several at a time.",
+    "Record bills from suppliers, and payments to them.",
+    "Keep track of what you owe each supplier.",
+    "Count stock for every size, and tell you what is running out.",
+    "Read out the summary of a day.",
+    "Answer questions about sales, best sellers, stock and suppliers.",
+    "Correct or delete a wrong entry.",
+    "Save a backup, and make an Excel file.",
+    "To learn any of these, ask me how. For example, how do I add a supplier?",
+  ],
+  sale: [
+    "To record a sale, tap the mic and say what you sold and the price.",
+    "For example: sell jeans size 30, 400 rupees.",
+    "You can say several items together.",
+    "Check it, then tap Save. To type instead, tap Add sale on the home screen.",
+  ],
+  purchase: [
+    "To record a bill, tap the mic and say what you bought, from whom, and the amount.",
+    "For example: bought 20 jeans size 30 from Sharma, 6000 rupees.",
+    "Check it, then tap Save bill. To type instead, tap New purchase on the home screen.",
+  ],
+  payment: [
+    "To record a payment, tap the mic and say who you paid, how much, and how.",
+    "For example: paid Sharma 5000 cash.",
+    "Check it, then tap Save payment. To type instead, tap Payments on the home screen.",
+  ],
+  supplier: [
+    "To add a supplier, open Suppliers and tap Add.",
+    "Enter the name, the phone number, and the old balance you owe today.",
+    "Tap a supplier to see all bills, payments and the amount you owe.",
+  ],
+  stock: [
+    "To set the stock, open Stock and tap a size.",
+    "Choose Counted, enter the pieces on the shelf, and tap Save.",
+    "Use Damaged or Sent back to remove pieces. Sales and bills change the stock by themselves.",
+  ],
+  edit: [
+    "To correct an entry, tap it in a list, change it, and tap Save changes.",
+    "To remove it, tap Delete at the bottom. The totals correct themselves.",
+  ],
+  summary: [
+    "To hear the day's summary, tap the mic and say: today summary.",
+    "I will read out what was sold and how many pieces are left.",
+  ],
+  questions: [
+    "Tap the mic and ask your question.",
+    "For example: which size sells most this month?",
+    "Who do I owe the most?",
+    "How many jeans are left?",
+  ],
+  backup: [
+    "To save a backup, tap the settings icon at the top of the home screen, then Backup and Excel.",
+    "Tap Save a backup, then send the file to yourself on WhatsApp.",
+    "The Excel file and Restore are on the same page.",
+  ],
+  password: [
+    "To change the password, tap the settings icon at the top of the home screen.",
+    "Enter the current password, then the new one twice, and tap Change password.",
+  ],
+};
+
+const FEATURES = [
+  /\bfeatures?\b/,
+  /\bwhat (?:all )?(?:can|do|does) (?:you|this app|the app|it) (?:do|provide|offer)\b/,
+  /^\W*(?:please )?help(?: me)?\W*$/,
+];
+const HOW = /\bhow (?:do|can|to|should|does)\b|\bhelp me\b|\bteach me\b|\bshow me how\b/;
+/** Most specific first: "correct a sale" is about correcting, not selling. */
+const WORDS: [HelpTopic, RegExp][] = [
+  ["password", /\bpassword\b/],
+  ["backup", /\b(back ?up|excel|restore|export)\b/],
+  ["edit", /\b(edit|change|correct|delete|remove|fix|wrong|mistake)\b/],
+  ["summary", /\bsummary\b/],
+  ["payment", /\b(pay|payment|paid)\b/],
+  ["purchase", /\b(purchase|bill|buy|bought)\b/],
+  ["supplier", /\bsuppliers?\b/],
+  ["stock", /\b(stock|count|inventory|damaged)\b/],
+  ["sale", /\b(sale|sales|sell|sold)\b/],
+  ["questions", /\b(ask|question|questions)\b/],
+];
+
+/** Finds a request for help without Gemini, so help also works when Gemini does not. */
+export function askedHelp(alternatives: readonly string[]): HelpTopic | null {
+  const texts = alternatives.map((text) => text.toLowerCase());
+  if (texts.some((text) => FEATURES.some((pattern) => pattern.test(text)))) return "features";
+  const how = texts.find((text) => HOW.test(text));
+  if (!how) return null;
+  return WORDS.find(([, pattern]) => pattern.test(how))?.[0] ?? "features";
+}

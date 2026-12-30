@@ -10,7 +10,7 @@ import { listProducts, listSuppliers } from "./catalog";
 
 const MOST = 5;
 const LOW = 2;
-const HELP = "I can tell you sales, best sellers, stock left, and what you owe suppliers.";
+const HINT = "Ask me what features I have, to hear what I can do.";
 
 const pieces = (count: number) => `${count} ${count === 1 ? "piece" : "pieces"}`;
 const sized = (product: string, size: string) => (size ? `${product}, size ${size}` : product);
@@ -110,6 +110,6 @@ export async function answerQuestion(reply: GeminiReply, today: string): Promise
         : `You paid ${who} ${formatRupees(rows[0].amount)} ${period}.`];
     }
     default:
-      return [`I cannot answer that yet. ${HELP}`];
+      return [`I cannot answer that yet. ${HINT}`];
   }
 }

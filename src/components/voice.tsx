@@ -4,6 +4,7 @@ import { LoaderCircle, Mic, Square, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { addDays, today } from "@/lib/dates";
+import { askedHelp, HELP } from "@/lib/help";
 import { askedSummary } from "@/lib/summary";
 import { fromDraft, isCertain, type Understood } from "@/lib/understood";
 import { bestVoiceDraft } from "@/lib/voice";
@@ -48,14 +49,18 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
 
   /** The phone reads clear sentences itself. Gemini gets the rest, with the phone as backup. */
   async function read(alternatives: string[]): Promise<Understood> {
+    const topic = askedHelp(alternatives);
+    const help = topic && { type: "answer" as const, sentences: HELP[topic] };
+    if (help && topic === "features") return help;
     const own = bestVoiceDraft(alternatives, catalog);
     const asked = askedSummary(alternatives);
     const summary = asked && { type: "summary" as const, day: asked === "today" ? today() : addDays(today(), -1) };
     if (summary && alternatives.some((text) => /^\W*(today|yesterday)?\W*s?\W*summar\w*\W*$/i.test(text))) return summary;
-    if (!asked && own && isCertain(own.draft)) return fromDraft(own.draft, today());
+    if (!asked && !help && own && isCertain(own.draft)) return fromDraft(own.draft, today());
     const heard = alternatives.map((text) => text.trim().slice(0, 500)).filter(Boolean).slice(0, 5);
     const { data } = await send<Understood>("POST", "/api/voice", { heard }, 10_000);
     if (data && data.type !== "unclear") return data;
+    if (help) return help;
     if (summary) return summary;
     return own ? fromDraft(own.draft, today()) : { type: "unclear" };
   }
@@ -157,6 +162,7 @@ function Listening({
             <p>Paid Sharma 5,000 cash</p>
             <p>Today summary</p>
             <p>Which size sells most?</p>
+            <p>What features do you have?</p>
           </div>
         )}
       </div>
@@ -211,7 +217,7 @@ function Review({ heard, onClose, onAgain, onPrice }: { heard: Heard; onClose: (
           <ReadAloud sentences={result.sentences.map((sentence) => sentence.replace(/₹([\d,.]*\d)/g, (_, amount) => `${amount.replace(/,/g, "")} rupees`))} startNow />
         </>
       )}
-      {result.type === "unclear" && <p className="rounded-2xl bg-white p-5 text-lg">Say what you sold, bought or paid, or ask about sales, stock or suppliers.</p>}
+      {result.type === "unclear" && <p className="rounded-2xl bg-white p-5 text-lg">Say what you sold, bought or paid, or ask about sales, stock or suppliers. Say “help” to hear everything I can do.</p>}
     </div>
   );
 }

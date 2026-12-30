@@ -11,7 +11,7 @@ const catalog: VoiceCatalog = {
 const TODAY = "2026-12-30";
 const empty: GeminiReply = {
   intent: "sale", items: [], supplier: null, bill_number: null, bill_total: null, paid: null, method: null,
-  date: null, question: "none", question_product: null, question_size: null, from: null, to: null,
+  date: null, question: "none", help_topic: null, question_product: null, question_size: null, from: null, to: null,
 };
 const line = (product: string, amount: number | null, extra: object = {}) =>
   ({ product, size: "", quantity: 1, amount, amount_is: "total" as const, ...extra });

@@ -15,6 +15,8 @@ const sentences = [
   ["which size sells most this month"],
   ["who do I owe the most"],
   ["how many jeans are left"],
+  ["how do I add a new supplier"],
+  ["I typed a wrong sale what should I do"],
 ];
 
 if (!key) {

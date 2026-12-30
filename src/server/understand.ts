@@ -1,6 +1,7 @@
 import "server-only";
 import { isDay, today as dayNow } from "@/lib/dates";
 import { askGemini } from "@/lib/gemini";
+import { HELP } from "@/lib/help";
 import { fromReply, type Understood } from "@/lib/understood";
 import { getCatalog } from "./catalog";
 import { AppError } from "./errors";
@@ -29,5 +30,6 @@ export async function understand(heard: string[]): Promise<Understood> {
     const day = reply.from ?? reply.date ?? today;
     return { type: "summary", day: isDay(day) && day <= today ? day : today };
   }
+  if (reply.question === "help") return { type: "answer", sentences: HELP[reply.help_topic ?? "features"] };
   return { type: "answer", sentences: await answerQuestion(reply, today) };
 }

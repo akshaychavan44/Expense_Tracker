@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getDb } from "@/db";
 import { addDays, today } from "@/lib/dates";
 import type { GeminiReply } from "@/lib/gemini";
+import { HELP } from "@/lib/help";
 import { purchaseSchema, saleSchema } from "@/lib/schemas";
 import { createSupplier } from "@/server/catalog";
 import { createPurchase } from "@/server/purchases";
@@ -12,7 +13,7 @@ import { understand } from "@/server/understand";
 
 const empty: GeminiReply = {
   intent: "question", items: [], supplier: null, bill_number: null, bill_total: null, paid: null, method: null,
-  date: null, question: "none", question_product: null, question_size: null, from: null, to: null,
+  date: null, question: "none", help_topic: null, question_product: null, question_size: null, from: null, to: null,
 };
 const answer = (reply: Partial<GeminiReply>) => ({
   status: "completed",
@@ -69,6 +70,8 @@ it("answers from the records", async () => {
   expect(await ask({ question: "payments_total", supplier: "Sharma" })).toEqual(["You paid Sharma Traders ₹0 today."]);
   expect(await ask({ question: "stock_left", question_product: "Sofa" })).toEqual(["I could not find Sofa in your products."]);
   expect(await ask({ question: "day_summary" })).toEqual({ type: "summary", day: today() });
+  expect(await ask({ question: "help", help_topic: "backup" })).toEqual(HELP.backup);
+  expect(await ask({ question: "help" })).toEqual(HELP.features);
   expect((await ask({ question: "other" }) as string[])[0]).toMatch(/cannot answer/);
 });
 
