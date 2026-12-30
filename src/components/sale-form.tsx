@@ -9,12 +9,14 @@ import { BigMoney } from "./big-money";
 import { useCatalog } from "./catalog";
 import { newId, useSave } from "./client";
 import { AmountField, DateField, ProductField, QuantityField, SizeField } from "./fields";
+import { useTranslate } from "./language";
 import { pieces } from "./rows";
 import { Button, ErrorNote } from "./ui";
 
 export type SaleValues = { product: string; size: string; quantity: number; amount: string | null; tagPrice?: string | null; date: string };
 
 function useStockNote(product: string, size: string, quantity: number, editing: boolean) {
+  const t = useTranslate();
   const { products } = useCatalog();
   if (editing) return null;
   const stock = products
@@ -22,22 +24,23 @@ function useStockNote(product: string, size: string, quantity: number, editing: 
     ?.sizes.find((item) => item.size === cleanSize(size));
   if (!stock?.tracked) return null;
   if (stock.quantity < quantity) {
-    return { low: true, text: `Only ${Math.max(stock.quantity, 0)} in stock. You can still save.` };
+    return { low: true, text: t("Only {n} in stock. You can still save.", { n: Math.max(stock.quantity, 0) }) };
   }
-  return { low: false, text: `${stock.quantity} in stock, ${stock.quantity - quantity} left after this` };
+  return { low: false, text: t("{now} in stock, {n} left after this", { now: stock.quantity, n: stock.quantity - quantity }) };
 }
 
 function SaleSummary({ product, size, quantity, amount, tagPrice, date, check, note }: { product: string; size: string; quantity: string; amount: string | null; tagPrice: string; date: string; check?: boolean; note?: string }) {
+  const t = useTranslate();
   const parsed = amount && parseAmount(amount);
   return (
     <div className="text-center">
       <p className="display text-4xl leading-[1.05] text-balance">{product}</p>
-      <p className="meta mt-2 text-base! text-muted">{size ? `Size ${size}, ` : ""}{pieces(Number(quantity))}</p>
-      {date !== today() && <p className="mt-1 text-lg font-medium text-purchase">{formatDay(date)}</p>}
-      {check && <p className="mt-2 font-medium text-purchase">Check this name. It sounded close.</p>}
+      <p className="meta mt-2 text-base! text-muted">{size ? `${t("Size {size}", { size })}, ` : ""}{pieces(Number(quantity), t)}</p>
+      {date !== today() && <p className="mt-1 text-lg font-medium text-purchase">{formatDay(date, t.language)}</p>}
+      {check && <p className="mt-2 font-medium text-purchase">{t("Check this name. It sounded close.")}</p>}
       {parsed && <BigMoney amount={parsed} className="mt-4" />}
       {parsed && note && <p className="mt-2 text-lg text-muted">{note}</p>}
-      {tagPrice && <p className="mt-2 text-lg text-muted">Tag price {formatRupees(parseAmount(tagPrice)!)}</p>}
+      {tagPrice && <p className="mt-2 text-lg text-muted">{t("Tag price {amount}", { amount: formatRupees(parseAmount(tagPrice)!) })}</p>}
     </div>
   );
 }
@@ -57,6 +60,7 @@ export function SaleForm({
   summary?: boolean;
   onSaved?: () => void;
 }) {
+  const t = useTranslate();
   const [short, setShort] = useState(summary);
   const { products } = useCatalog();
   const [askAmount] = useState(() => summary && !initial?.amount && !stockTotal(products, initial?.product ?? "", initial?.size ?? "", initial?.quantity ?? 1));
@@ -70,7 +74,7 @@ export function SaleForm({
   const [date, setDate] = useState(initial?.date ?? today());
   const fromStock = typedAmount === null ? stockTotal(products, product, size, Number(quantity)) : null;
   const amount = typedAmount ?? (fromStock ? amountForInput(fromStock) : "");
-  const stockNote = fromStock ? `Stock price ${formatRupees(stockPrice(products, product, size)!)}${Number(quantity) > 1 ? ` each, total for ${quantity} pieces` : ""}` : undefined;
+  const stockNote = fromStock ? t(Number(quantity) > 1 ? "Stock price {amount} each, total for {n} pieces" : "Stock price {amount}", { amount: formatRupees(stockPrice(products, product, size)!), n: quantity }) : undefined;
   const stock = useStockNote(product, size, Number(quantity), saleId !== undefined);
 
   const { save, saving, error, setError } = useSave(() => {
@@ -95,7 +99,7 @@ export function SaleForm({
           method: saleId ? "PUT" : "POST",
           url: saleId ? `/api/sales/${saleId}` : "/api/sales",
           body: { id: saleId ?? id, date, product, size, quantity: Number(quantity), amount, tagPrice },
-          saved: `Saved: ${product.trim()}${parsed ? `, ${formatRupees(parsed)}` : ""}`,
+          saved: t("Saved: {what}", { what: `${product.trim()}${parsed ? `, ${formatRupees(parsed)}` : ""}` }),
         });
       }}
       className="space-y-5"
@@ -115,7 +119,7 @@ export function SaleForm({
         {stock && <p className={`${short ? "text-center" : ""} ${stock.low ? "font-medium text-purchase" : "text-muted"}`}>{stock.text}</p>}
         {(!short || askAmount) && (
           <div className="border-t border-dashed border-line pt-5">
-            <AmountField large label={askAmount ? "How much?" : "Customer paid"} value={amount} onChange={setTypedAmount} invalid={error?.field === "amount"} autoFocus={askAmount} hint={stockNote ? `${stockNote}. Change it if the customer paid less.` : Number(quantity) > 1 ? `Total for all ${quantity} pieces` : undefined} />
+            <AmountField large label={askAmount ? "How much?" : "Customer paid"} value={amount} onChange={setTypedAmount} invalid={error?.field === "amount"} autoFocus={askAmount} hint={stockNote ? `${stockNote}. ${t("Change it if the customer paid less.")}` : Number(quantity) > 1 ? t("Total for all {n} pieces", { n: quantity }) : undefined} />
           </div>
         )}
         {!short && <AmountField label="Tag price (optional)" value={tagPrice} onChange={setTagPrice} invalid={error?.field === "tagPrice"} hint="Price on the tag for one piece. Shown as Rate in the book." />}

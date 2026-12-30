@@ -8,6 +8,7 @@ import { nameKey } from "@/lib/names";
 import { useCatalog } from "./catalog";
 import { newId, useSave } from "./client";
 import { AmountField, DateField, MethodField, ProductField, QuantityField, SizeField, SupplierField } from "./fields";
+import { useTranslate } from "./language";
 import type { Method } from "./method-names";
 import { AdvanceQuestion, Button, ErrorNote, Field, inputClass } from "./ui";
 
@@ -45,6 +46,7 @@ export function PurchaseForm({
   checkProduct?: boolean;
   onSaved: (result: { supplierId: string }) => void;
 }) {
+  const t = useTranslate();
   const { suppliers } = useCatalog();
   const [ids] = useState(() => ({ purchase: newId(), payment: newId() }));
   const [supplier, setSupplier] = useState(initial?.supplier ?? "");
@@ -111,7 +113,7 @@ export function PurchaseForm({
             total,
             paidNow: paidNow && !purchaseId ? { id: ids.payment, amount: paidNow, method } : null,
           },
-          saved: `Bill saved${parsed ? `: ${formatRupees(parsed)}` : ""}`,
+          saved: `${t("Bill saved")}${parsed ? `: ${formatRupees(parsed)}` : ""}`,
         });
       }}
       className="space-y-6"
@@ -124,15 +126,15 @@ export function PurchaseForm({
         </Field>
       </div>
 
-      <section aria-label="Items on the bill" className="space-y-3">
+      <section aria-label={t("Items on the bill")} className="space-y-3">
         {lines.map((line, index) => {
           const invalid = (field: string) => error?.field === `items.${index}.${field}`;
           return (
             <div key={line.key} className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-line">
               {lines.length > 1 && (
                 <div className="flex items-center justify-between">
-                  <h2 className="font-semibold">Item {index + 1}</h2>
-                  <button type="button" aria-label={`Remove item ${index + 1}`} onClick={() => setLines(lines.filter((item) => item.key !== line.key))} className="-m-2 grid size-12 place-items-center rounded-full text-danger hover:bg-danger/8">
+                  <h2 className="font-semibold">{t("Item {n}", { n: index + 1 })}</h2>
+                  <button type="button" aria-label={t("Remove item {n}", { n: index + 1 })} onClick={() => setLines(lines.filter((item) => item.key !== line.key))} className="-m-2 grid size-12 place-items-center rounded-full text-danger hover:bg-danger/8">
                     <Trash2 aria-hidden size={20} strokeWidth={1.75} />
                   </button>
                 </div>
@@ -152,7 +154,7 @@ export function PurchaseForm({
         </Button>
       </section>
 
-      <AmountField large label="Bill total" value={total} onChange={setTypedTotal} invalid={error?.field === "total"} hint={typedTotal !== null && sumOf(lines) !== typedTotal && sumOf(lines) ? `Items add up to ${formatRupees(parseAmount(sumOf(lines))!)}` : undefined} />
+      <AmountField large label="Bill total" value={total} onChange={setTypedTotal} invalid={error?.field === "total"} hint={typedTotal !== null && sumOf(lines) !== typedTotal && sumOf(lines) ? t("Items add up to {amount}", { amount: formatRupees(parseAmount(sumOf(lines))!) }) : undefined} />
 
       {!purchaseId && (
         <div className="space-y-4">

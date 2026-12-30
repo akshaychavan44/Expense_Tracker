@@ -10,7 +10,7 @@ import { getLedger } from "@/server/ledger";
 import { createPayment, deletePayment, updatePayment } from "@/server/payments";
 import { createPurchase, deletePurchase, getPurchase, updatePurchase } from "@/server/purchases";
 import { createSale, deleteSale, getSalesDay, getSoldItems, updateSale } from "@/server/sales";
-import { adjustStock } from "@/server/stock";
+import { adjustStock, adjustStocks } from "@/server/stock";
 
 beforeEach(async () => {
   const { rows } = await getDb().execute<{ name: string }>(sql`select current_database() as name`);
@@ -167,6 +167,18 @@ describe("stock", () => {
     await adjustStock(recount);
     await adjustStock(recount);
     expect(await stockOf("Jeans", "30")).toMatchObject({ quantity: 8 });
+  });
+
+  it("adds new pieces to what is there, or starts with them", async () => {
+    await createSale(sale({ quantity: 4 }));
+    await adjustStock(count(10, { reason: "added" }));
+    expect(await stockOf("Jeans", "30")).toMatchObject({ quantity: 10, tracked: true });
+    const more = count(5, { reason: "added", price: "400" });
+    await adjustStocks([more, count(2, { size: "32", reason: "added" })]);
+    await adjustStocks([more]);
+    expect(await stockOf("Jeans", "30")).toMatchObject({ quantity: 15, price: "400.00" });
+    expect(await stockOf("Jeans", "32")).toMatchObject({ quantity: 2, tracked: true });
+    expect(() => count(0, { reason: "added" })).toThrow();
   });
 
   it("treats spelling variants as one product", async () => {

@@ -9,10 +9,12 @@ import type { ItemDraft } from "@/lib/voice";
 import { useCatalog } from "./catalog";
 import { newId, useSave } from "./client";
 import { AmountField, ProductField, QuantityField, SizeField } from "./fields";
+import { useTranslate } from "./language";
 import { Button, ErrorNote } from "./ui";
 
 /** Several sales spoken in one sentence, checked together and saved together. */
 export function SalesListForm({ items, date, onSaved }: { items: ItemDraft[]; date: string; onSaved: () => void }) {
+  const t = useTranslate();
   const { products } = useCatalog();
   const [entered, setLines] = useState(() =>
     items.map((item) => ({
@@ -50,22 +52,22 @@ export function SalesListForm({ items, date, onSaved }: { items: ItemDraft[]; da
           body: {
             sales: lines.map(({ id, product, size, quantity, amount, tagPrice }) => ({ id, date, product, size, quantity: Number(quantity), amount, tagPrice })),
           },
-          saved: `Saved ${lines.length} ${lines.length === 1 ? "sale" : "sales"}, ${formatRupees(total)}`,
+          saved: `${t(lines.length === 1 ? "Saved {n} sale" : "Saved {n} sales", { n: lines.length })}, ${formatRupees(total)}`,
         });
       }}
     >
       <div className="flex items-center justify-between rounded-2xl bg-white px-4 py-3">
-        <span className="meta text-muted">{lines.length} items, {formatDay(date)}</span>
+        <span className="meta text-muted">{t("{n} items", { n: lines.length })}, {formatDay(date, t.language)}</span>
         <span className="money marker text-3xl">{formatRupees(total)}</span>
       </div>
       {lines.map((line, index) => {
         const invalid = (field: string) => error?.field === `sales.${index}.${field}`;
         return (
-          <section key={line.id} aria-label={`Item ${index + 1}`} className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-line">
+          <section key={line.id} aria-label={t("Item {n}", { n: index + 1 })} className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-line">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold">Item {index + 1}</h3>
+              <h3 className="font-semibold">{t("Item {n}", { n: index + 1 })}</h3>
               {lines.length > 1 && (
-                <button type="button" aria-label={`Remove item ${index + 1}`} onClick={() => setLines(entered.filter((item) => item.id !== line.id))} className="-m-2 grid size-12 place-items-center rounded-full text-danger hover:bg-danger/8">
+                <button type="button" aria-label={t("Remove item {n}", { n: index + 1 })} onClick={() => setLines(entered.filter((item) => item.id !== line.id))} className="-m-2 grid size-12 place-items-center rounded-full text-danger hover:bg-danger/8">
                   <Trash2 aria-hidden size={20} strokeWidth={1.75} />
                 </button>
               )}
@@ -83,7 +85,7 @@ export function SalesListForm({ items, date, onSaved }: { items: ItemDraft[]; da
         );
       })}
       {error && <ErrorNote>{error.message}</ErrorNote>}
-      <Button type="submit" busy={saving} className="submit-bar w-full">Save all {lines.length > 1 ? lines.length : ""}</Button>
+      <Button type="submit" busy={saving} className="submit-bar w-full">{lines.length > 1 ? t("Save all {n}", { n: lines.length }) : t("Save all")}</Button>
     </form>
   );
 }

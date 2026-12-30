@@ -2,11 +2,13 @@ import type { GeminiReply } from "./gemini";
 import { isDay } from "./dates";
 import { fromPaise, parseAmount, toPaise } from "./money";
 import { cleanName, cleanSize, findName, nameKey, nameWords } from "./names";
-import { spokenNumbers, type ItemDraft, type Method, type SupplierDraft, type VoiceCatalog, type VoiceDraft } from "./voice";
+import { spokenNumbers, type ItemDraft, type Method, type Purpose, type StockDraft, type SupplierDraft, type VoiceCatalog, type VoiceDraft } from "./voice";
 
 /** What was said, ready to be checked by the shopkeeper. Nothing here is saved yet. */
 export type Understood =
   | { type: "sales"; items: ItemDraft[]; date: string }
+  /** Pieces to add to the shelf. */
+  | { type: "stock"; items: StockDraft[] }
   | ({ type: "purchase"; items: ItemDraft[]; total: string | null; billNumber: string; paidNow: string | null; method: Method | null; date: string } & SupplierDraft)
   | ({ type: "payment"; amount: string | null; method: Method | null; date: string } & SupplierDraft)
   | { type: "answer"; sentences: string[] }
@@ -17,6 +19,10 @@ export type Understood =
 
 export function fromDraft(draft: VoiceDraft, date: string): Understood {
   if (draft.type === "payment") return { ...draft, date };
+  if (draft.type === "stock") {
+    const { product, productMatch, size, quantity, price } = draft;
+    return { type: "stock", items: [{ product, productMatch, size, quantity, price }] };
+  }
   const { product, productMatch, size, quantity, amount, tagPrice } = draft;
   const items = [{ product, productMatch, size, quantity, amount, tagPrice }];
   if (draft.type === "sale") return { type: "sales", items, date };
@@ -24,12 +30,12 @@ export function fromDraft(draft: VoiceDraft, date: string): Understood {
   return { type: "purchase", items, total: amount, billNumber, paidNow, method, date, supplierId, supplierName, supplierMatch };
 }
 
-/** Clear enough to skip Gemini: every name is known, exactly as said. A sale may lack its price, which the app asks for. */
+/** Clear enough to skip Gemini: every name is known, exactly as said. A sale or stock may lack details, which the app asks for. */
 export function isCertain(draft: VoiceDraft): boolean {
   return (
-    (draft.type === "sale" || draft.amount !== null) &&
+    (draft.type === "sale" || draft.type === "stock" || draft.amount !== null) &&
     (draft.type === "payment" || draft.productMatch === "exact") &&
-    (draft.type === "sale" || draft.supplierMatch === "exact")
+    (draft.type === "sale" || draft.type === "stock" || draft.supplierMatch === "exact")
   );
 }
 
@@ -37,7 +43,7 @@ export function isCertain(draft: VoiceDraft): boolean {
  * Turns Gemini's reply into drafts without trusting it: an amount that was not spoken is
  * dropped, and a name that had to be guessed is marked so the shopkeeper checks it.
  */
-export function fromReply(reply: GeminiReply, heard: readonly string[], catalog: VoiceCatalog, today: string): Understood {
+export function fromReply(reply: GeminiReply, heard: readonly string[], catalog: VoiceCatalog, today: string, purpose?: Purpose): Understood {
   const numbers = spokenNumbers(heard);
   const keys = heard.map(nameKey);
   const words = new Set(heard.flatMap(nameWords));
@@ -77,13 +83,30 @@ export function fromReply(reply: GeminiReply, heard: readonly string[], catalog:
     return sure?.item.id === match.item.id ? { ...found, supplierMatch: "exact" } : none;
   };
 
-  if (reply.intent === "payment") {
+  // The mic that was tapped decides. Gemini only reads the words.
+  const intent = purpose === "sale" || purpose === "stock" ? purpose : reply.intent;
+  if (purpose === "supplier" && intent !== "payment" && intent !== "purchase") return { type: "unclear" };
+  if (purpose === "ask") return { type: "unclear" };
+  if (intent === "payment") {
     return { type: "payment", ...supplier(), amount: spokenAmount(reply.paid), method: reply.method, date };
   }
   const items = reply.items.slice(0, 20).map(item);
   if (items.length === 0) return { type: "unclear" };
-  if (reply.intent === "sale") return { type: "sales", items, date };
-  if (reply.intent !== "purchase") return { type: "unclear" };
+  if (intent === "sale") return { type: "sales", items, date };
+  if (intent === "stock") {
+    return {
+      type: "stock",
+      items: items.map(({ product, productMatch, size, quantity }, i) => ({
+        product,
+        productMatch,
+        size,
+        // The reply always has a quantity, so one that was not said is dropped and asked for.
+        quantity: numbers.has(quantity * 100) || words.has("dozen") ? quantity : null,
+        price: spokenAmount(reply.items[i].amount),
+      })),
+    };
+  }
+  if (intent !== "purchase") return { type: "unclear" };
   const sum = items.every((line) => line.amount) ? fromPaise(items.reduce((all, line) => all + toPaise(line.amount!), 0)) : null;
   return {
     type: "purchase",

@@ -8,6 +8,7 @@ import type { CatalogSize } from "@/server/catalog";
 import { useCatalog } from "./catalog";
 import { newId, useSave } from "./client";
 import { AmountField, ProductField, SizeField } from "./fields";
+import { useTranslate } from "./language";
 import { pieces, withSize } from "./rows";
 import { Button, Empty, ErrorNote, Field, inputClass, PageHeader, Sheet } from "./ui";
 
@@ -17,6 +18,7 @@ type Target = { product: string; size: string; isNew: boolean };
 const known = (size: CatalogSize) => size.tracked && size.quantity >= 0;
 
 export function StockList() {
+  const t = useTranslate();
   const { products } = useCatalog();
   const [query, setQuery] = useState("");
   const [target, setTarget] = useState<Target | null>(null);
@@ -34,32 +36,32 @@ export function StockList() {
         <>
           <div className="relative mb-4">
             <Search aria-hidden size={20} className="absolute inset-y-0 left-4 my-auto text-muted" />
-            <input type="search" aria-label="Find a product" placeholder="Find a product" value={query} onChange={(event) => setQuery(event.target.value)} className={`${inputClass} pl-12`} />
+            <input type="search" aria-label={t("Find a product")} placeholder={t("Find a product")} value={query} onChange={(event) => setQuery(event.target.value)} className={`${inputClass} pl-12`} />
           </div>
-          {shown.length === 0 && <Empty>No product matches “{query}”.</Empty>}
+          {shown.length === 0 && <Empty>{t("No product matches “{query}”.", { query })}</Empty>}
           <ul className="space-y-3">
             {shown.map((product) => (
               <li key={product.id} className="rounded-2xl bg-white p-4">
                 <div className="mb-2 flex items-center gap-1">
                   <h2 className="min-w-0 truncate text-lg font-semibold">{product.name}</h2>
-                  <button type="button" aria-label={`Correct the name ${product.name}`} onClick={() => setRenaming(product)} className="mr-auto grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-sky-tint active:bg-sky-tint">
+                  <button type="button" aria-label={t("Correct the name {name}", { name: product.name })} onClick={() => setRenaming(product)} className="mr-auto grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-sky-tint active:bg-sky-tint">
                     <Pencil aria-hidden size={17} strokeWidth={1.75} />
                   </button>
                   {product.sizes.some(known) && (
-                    <p className="shrink-0 text-muted">{pieces(product.sizes.filter(known).reduce((sum, size) => sum + size.quantity, 0))}</p>
+                    <p className="shrink-0 text-muted">{pieces(product.sizes.filter(known).reduce((sum, size) => sum + size.quantity, 0), t)}</p>
                   )}
                 </div>
                 <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                   {product.sizes.map((size) => (
                     <li key={size.size}>
                       <button type="button" onClick={() => setTarget({ product: product.name, size: size.size, isNew: false })} className="flex min-h-24 w-full flex-col items-center justify-center rounded-xl px-1 ring-1 ring-line ring-inset hover:bg-sky-tint active:bg-sky-tint">
-                        <span className="text-muted">{size.size || "No size"}</span>
+                        <span className="text-muted">{size.size || t("No size")}</span>
                         {known(size) ? (
-                          <span className={`money text-xl leading-tight ${size.quantity === 0 ? "text-danger" : ""}`}>{size.quantity === 0 ? "Finished" : size.quantity}</span>
+                          <span className={`money text-xl leading-tight ${size.quantity === 0 ? "text-danger" : ""}`}>{size.quantity === 0 ? t("Finished") : size.quantity}</span>
                         ) : (
-                          <span className="leading-tight font-medium text-purchase">{size.tracked ? "Count again" : "Not counted"}</span>
+                          <span className="leading-tight font-medium text-purchase">{t(size.tracked ? "Count again" : "Not counted")}</span>
                         )}
-                        <span className={size.price ? "font-medium" : "text-sm text-muted"}>{size.price ? formatRupees(size.price) : "Add price"}</span>
+                        <span className={size.price ? "font-medium" : "text-sm text-muted"}>{size.price ? formatRupees(size.price) : t("Add price")}</span>
                       </button>
                     </li>
                   ))}
@@ -82,6 +84,7 @@ const REASONS = [
 ] as const;
 
 function StockSheet({ target, onClose }: { target: Target; onClose: () => void }) {
+  const t = useTranslate();
   const { products } = useCatalog();
   const [id] = useState(newId);
   const [product, setProduct] = useState(target.product);
@@ -94,11 +97,11 @@ function StockSheet({ target, onClose }: { target: Target; onClose: () => void }
   const { save, saving, error, setError } = useSave(onClose);
   const stock = products.find((item) => nameKey(item.name) === nameKey(product))?.sizes.find((item) => item.size === cleanSize(size));
   const price = typedPrice ?? (stock?.price ? amountForInput(stock.price) : "");
-  const title = target.isNew ? "Add to stock" : withSize(target.product, target.size);
+  const title = target.isNew ? t("Add to stock") : withSize(target.product, target.size, t);
   return (
     <Sheet label={title} onClose={onClose}>
       <h2 className="text-2xl display">{title}</h2>
-      {!target.isNew && <p className="mt-1 text-muted">{stock && known(stock) ? `${pieces(stock.quantity)} in stock` : "Count the shelf once and the app keeps track from then on."}</p>}
+      {!target.isNew && <p className="mt-1 text-muted">{stock && known(stock) ? t("{n} in stock", { n: stock.quantity }) : t("Count the shelf once and the app keeps track from then on.")}</p>}
       <form
         noValidate
         onChange={() => error && setError(null)}
@@ -107,7 +110,7 @@ function StockSheet({ target, onClose }: { target: Target; onClose: () => void }
           event.preventDefault();
           const pricing = reason === "count" && typedPrice !== null;
           if (quantity === "" && (target.isNew || !pricing)) return setError({ code: "invalid", message: "Enter the number of pieces.", field: "quantity" });
-          save({ method: "POST", url: "/api/stock", body: { id, product, size, reason, quantity: quantity === "" ? null : Number(quantity), price: pricing ? price : undefined }, saved: "Stock updated" });
+          save({ method: "POST", url: "/api/stock", body: { id, product, size, reason, quantity: quantity === "" ? null : Number(quantity), price: pricing ? price : undefined }, saved: t("Stock updated") });
         }}
       >
         {target.isNew ? (
@@ -116,10 +119,10 @@ function StockSheet({ target, onClose }: { target: Target; onClose: () => void }
             <SizeField product={product} value={size} onChange={setSize} />
           </>
         ) : (
-          <div role="group" aria-label="What changed" className="grid grid-cols-3 gap-2">
+          <div role="group" aria-label={t("What changed")} className="grid grid-cols-3 gap-2">
             {REASONS.map((item) => (
               <button key={item.reason} type="button" aria-pressed={reason === item.reason} onClick={() => setReason(item.reason)} className="min-h-13 rounded-xl bg-white font-medium ring-1 ring-line ring-inset hover:bg-sky-tint aria-pressed:bg-ink aria-pressed:text-white">
-                {item.label}
+                {t(item.label)}
               </button>
             ))}
           </div>
@@ -138,7 +141,7 @@ function StockSheet({ target, onClose }: { target: Target; onClose: () => void }
           <Button type="submit" busy={saving}>Save</Button>
         </div>
         {!target.isNew && (
-          <Button look="dangerQuiet" disabled={saving} className="w-full" onClick={() => (sure ? save({ method: "DELETE", url: "/api/stock", body: { product, size }, saved: "Removed from stock" }) : setSure(true))}>
+          <Button look="dangerQuiet" disabled={saving} className="w-full" onClick={() => (sure ? save({ method: "DELETE", url: "/api/stock", body: { product, size }, saved: t("Removed from stock") }) : setSure(true))}>
             <Trash2 aria-hidden size={19} strokeWidth={1.75} /> {sure ? "Tap again to remove" : "Remove from the stock list"}
           </Button>
         )}
@@ -148,19 +151,20 @@ function StockSheet({ target, onClose }: { target: Target; onClose: () => void }
 }
 
 function RenameSheet({ product, onClose }: { product: { id: string; name: string }; onClose: () => void }) {
+  const t = useTranslate();
   const [name, setName] = useState(product.name);
   const { save, saving, error, setError } = useSave(onClose);
   return (
     <Sheet label="Correct the name" onClose={onClose}>
       <h2 className="text-2xl display">Correct the name</h2>
-      <p className="mt-1 text-muted">It changes everywhere, also in past sales and bills.</p>
+      <p className="mt-1 text-muted">{t("It changes everywhere, also in past sales and bills.")}</p>
       <form
         noValidate
         className="mt-5 space-y-5"
         onChange={() => error && setError(null)}
         onSubmit={(event) => {
           event.preventDefault();
-          save({ method: "PUT", url: `/api/products/${product.id}`, body: { name }, saved: `Saved: ${name.trim()}` });
+          save({ method: "PUT", url: `/api/products/${product.id}`, body: { name }, saved: t("Saved: {what}", { what: name.trim() }) });
         }}
       >
         <Field label="Product name">

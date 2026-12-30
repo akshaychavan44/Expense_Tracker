@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { formatDay, isDay } from "@/lib/dates";
 import type { GeminiReply } from "@/lib/gemini";
+import { english, type Translate } from "@/lib/language";
 import { formatRupees, fromPaise, toPaise } from "@/lib/money";
 import { cleanSize, findName } from "@/lib/names";
 import { owedText } from "@/lib/owed";
@@ -12,28 +13,28 @@ const MOST = 5;
 const LOW = 2;
 const HINT = "Ask me what features I have, to hear what I can do.";
 
-const pieces = (count: number) => `${count} ${count === 1 ? "piece" : "pieces"}`;
-const sized = (product: string, size: string) => (size ? `${product}, size ${size}` : product);
 
 /** Answers from the saved records. Gemini chose the question; it never sees or writes a figure. */
-export async function answerQuestion(reply: GeminiReply, today: string): Promise<string[]> {
+export async function answerQuestion(reply: GeminiReply, today: string, t: Translate = english): Promise<string[]> {
+  const pieces = (count: number) => t(count === 1 ? "{n} piece" : "{n} pieces", { n: count });
+  const sized = (product: string, size: string) => (size ? `${product}, ${t("size {size}", { size })}` : product);
   const db = getDb();
   const valid = (day: string | null) => (day && isDay(day) && day <= today ? day : null);
   const month = `${today.slice(0, 7)}-01`;
   const from = valid(reply.from) ?? valid(reply.to) ?? (reply.question.startsWith("best") ? month : today);
   const to = [valid(reply.to) ?? today, from].sort().at(-1)!;
-  const lower = (day: string) => formatDay(day, today).replace(/^(Today|Yesterday)$/, (word) => word.toLowerCase());
-  const period = from === to ? lower(from) : from === month && to === today ? "this month" : `from ${lower(from)} to ${lower(to)}`;
+  const lower = (day: string) => formatDay(day, t.language, today).replace(/^(Today|Yesterday)$/, (word) => word.toLowerCase());
+  const period = from === to ? lower(from) : from === month && to === today ? t("this month") : t("from {from} to {to}", { from: lower(from), to: lower(to) });
 
   const products = await listProducts();
   const asked = reply.question_product?.trim();
   const product = asked ? findName(asked, products)?.item : undefined;
-  if (asked && !product) return [`I could not find ${asked} in your products.`];
+  if (asked && !product) return [t("I could not find {name} in your products.", { name: asked })];
   const size = cleanSize(reply.question_size ?? "");
 
   const suppliers = await listSuppliers();
   const supplier = reply.supplier ? findName(reply.supplier, suppliers, { allowPartial: true })?.item : undefined;
-  if (reply.supplier && !supplier) return [`I could not find supplier ${reply.supplier}. Check the Suppliers page.`];
+  if (reply.supplier && !supplier) return [t("I could not find supplier {name}. Check the Suppliers page.", { name: reply.supplier })];
 
   const soldWhere = sql`s.deleted_at is null and s.sale_date between ${from} and ${to}
     ${product ? sql`and p.id = ${product.id}` : sql``} ${size ? sql`and v.size = ${size}` : sql``}`;
@@ -45,8 +46,8 @@ export async function answerQuestion(reply: GeminiReply, today: string): Promise
       const { rows } = await db.execute<{ amount: string; quantity: number }>(sql`
         select coalesce(sum(i.amount), 0)::numeric(12,2)::text as amount, coalesce(sum(i.quantity), 0)::int as quantity
         ${soldFrom} where ${soldWhere}`);
-      const what = product ? ` of ${sized(product.name, size)}` : "";
-      return [`You sold ${pieces(rows[0].quantity)}${what} ${period}, for ${formatRupees(rows[0].amount)}.`];
+      const values = { pieces: pieces(rows[0].quantity), product: product ? sized(product.name, size) : "", period, amount: formatRupees(rows[0].amount) };
+      return [t(product ? "You sold {pieces} of {product} {period}, for {amount}." : "You sold {pieces} {period}, for {amount}.", values)];
     }
     case "best_products":
     case "best_sizes": {
@@ -55,23 +56,23 @@ export async function answerQuestion(reply: GeminiReply, today: string): Promise
         select ${bySize ? sql`v.size` : sql`p.name`} as name, sum(i.quantity)::int as quantity, sum(i.amount)::numeric(12,2)::text as amount
         ${soldFrom} where ${soldWhere} ${bySize ? sql`and v.size <> ''` : sql``}
         group by 1 order by 2 desc, sum(i.amount) desc, 1 limit ${MOST}`);
-      if (rows.length === 0) return [`Nothing to compare ${period}.`];
+      if (rows.length === 0) return [t("Nothing to compare {period}.", { period })];
       return [
-        `Best selling ${bySize ? "sizes" : "products"} ${period}.`,
-        ...rows.map((row) => `${bySize ? "Size " : ""}${row.name}: ${pieces(row.quantity)}, ${formatRupees(row.amount)}.`),
+        t(bySize ? "Best selling sizes {period}." : "Best selling products {period}.", { period }),
+        ...rows.map((row) => `${bySize ? t("Size {size}", { size: row.name }) : row.name}: ${pieces(row.quantity)}, ${formatRupees(row.amount)}.`),
       ];
     }
     case "stock_left": {
       if (!product) {
         const known = products.flatMap((item) => item.sizes).filter((item) => item.tracked && item.quantity > 0);
-        return [`${pieces(known.reduce((sum, item) => sum + item.quantity, 0))} in stock altogether. The Stock page has every size.`];
+        return [t("{pieces} in stock altogether. The Stock page has every size.", { pieces: pieces(known.reduce((sum, item) => sum + item.quantity, 0)) })];
       }
       const sizes = product.sizes.filter((item) => !size || item.size === size);
-      if (sizes.length === 0) return [`${sized(product.name, size)} is not in your stock list.`];
+      if (sizes.length === 0) return [t("{name} is not in your stock list.", { name: sized(product.name, size) })];
       return sizes.map((item) =>
         item.tracked && item.quantity >= 0
-          ? `${sized(product.name, item.size)}: ${item.quantity === 0 ? "none" : item.quantity} left.`
-          : `${sized(product.name, item.size)}: not counted yet.`,
+          ? `${sized(product.name, item.size)}: ${item.quantity === 0 ? t("none left") : t("{n} left", { n: item.quantity })}.`
+          : `${sized(product.name, item.size)}: ${t("not counted yet")}.`,
       );
     }
     case "low_stock": {
@@ -79,20 +80,20 @@ export async function answerQuestion(reply: GeminiReply, today: string): Promise
         .flatMap((item) => item.sizes.map((entry) => ({ ...entry, name: sized(item.name, entry.size) })))
         .filter((item) => item.tracked && item.quantity >= 0 && item.quantity <= LOW)
         .sort((a, b) => a.quantity - b.quantity);
-      if (low.length === 0) return ["Nothing you have counted is running out."];
+      if (low.length === 0) return [t("Nothing you have counted is running out.")];
       const more = low.length - 10;
       return [
-        `${low.length} ${low.length === 1 ? "item is" : "items are"} running out.`,
-        ...low.slice(0, 10).map((item) => `${item.name}: ${item.quantity === 0 ? "finished" : `${item.quantity} left`}.`),
-        ...(more > 0 ? [`${more} more on the Stock page.`] : []),
+        t(low.length === 1 ? "{n} item is running out." : "{n} items are running out.", { n: low.length }),
+        ...low.slice(0, 10).map((item) => `${item.name}: ${item.quantity === 0 ? t("finished") : t("{n} left", { n: item.quantity })}.`),
+        ...(more > 0 ? [t("{n} more on the Stock page.", { n: more })] : []),
       ];
     }
     case "supplier_owed": {
-      if (supplier) return [`${supplier.name}: ${owedText(supplier.balance)}.`];
+      if (supplier) return [`${supplier.name}: ${owedText(supplier.balance, t)}.`];
       const owed = suppliers.filter((item) => toPaise(item.balance) > 0); // Already sorted, highest first.
-      if (owed.length === 0) return ["You owe nothing to any supplier."];
+      if (owed.length === 0) return [t("You owe nothing to any supplier.")];
       const total = fromPaise(owed.reduce((sum, item) => sum + toPaise(item.balance), 0));
-      return [`You owe ${formatRupees(total)} altogether.`, ...owed.slice(0, MOST).map((item) => `${item.name}: ${formatRupees(item.balance)}.`)];
+      return [t("You owe {amount} altogether.", { amount: formatRupees(total) }), ...owed.slice(0, MOST).map((item) => `${item.name}: ${formatRupees(item.balance)}.`)];
     }
     case "purchases_total":
     case "payments_total": {
@@ -104,12 +105,10 @@ export async function answerQuestion(reply: GeminiReply, today: string): Promise
           : sql`select coalesce(sum(amount), 0)::numeric(12,2)::text as amount, count(*)::int as entries from supplier_payments
               where deleted_at is null and payment_date between ${from} and ${to} ${supplier ? sql`and supplier_id = ${supplier.id}` : sql``}`,
       );
-      const who = supplier?.name ?? "suppliers";
-      return [bought
-        ? `You bought ${formatRupees(rows[0].amount)} of stock from ${who} ${period}.`
-        : `You paid ${who} ${formatRupees(rows[0].amount)} ${period}.`];
+      const who = supplier?.name ?? t("suppliers");
+      return [t(bought ? "You bought {amount} of stock from {who} {period}." : "You paid {who} {amount} {period}.", { amount: formatRupees(rows[0].amount), who, period })];
     }
     default:
-      return [`I cannot answer that yet. ${HINT}`];
+      return [t("I cannot answer that yet."), t(HINT)];
   }
 }

@@ -7,6 +7,7 @@ import { formatRupees, toPaise } from "@/lib/money";
 import { cleanSize, findName, nameKey } from "@/lib/names";
 import { owedText } from "@/lib/owed";
 import { useCatalog } from "./catalog";
+import { useTranslate } from "./language";
 import { METHOD_NAMES, type Method } from "./method-names";
 import { Field, inputClass } from "./ui";
 
@@ -123,11 +124,12 @@ export function SupplierField({
   allowNew: boolean;
   check?: boolean;
 }) {
+  const t = useTranslate();
   const { suppliers } = useCatalog();
   const known = suppliers.find((supplier) => nameKey(supplier.name) === nameKey(value));
   let hint: string | undefined;
   if (check) hint = "Check this name. It sounded close.";
-  else if (known) hint = owedText(known.balance);
+  else if (known) hint = owedText(known.balance, t);
   else if (value.trim()) hint = allowNew ? "New supplier. Saved together with this bill." : "Not in your suppliers. Choose one from the list.";
   return (
     <Field label="Supplier" hint={hint}>
@@ -137,7 +139,7 @@ export function SupplierField({
           value={value}
           onChange={onChange}
           invalid={invalid}
-          placeholder="Supplier name"
+          placeholder={t("Supplier name")}
           options={suppliers.map((supplier) => ({
             key: supplier.id,
             name: supplier.name,
@@ -178,14 +180,15 @@ export function SizeField({ product, value, onChange }: { product: string; value
   );
 }
 
-export function QuantityField({ value, onChange, invalid }: { value: string; onChange: (value: string) => void; invalid?: boolean }) {
+export function QuantityField({ value, onChange, invalid, label = "Quantity" }: { label?: string; value: string; onChange: (value: string) => void; invalid?: boolean }) {
+  const t = useTranslate();
   const step = (by: number) => onChange(String(Math.max(1, (Number(value) || 0) + by)));
   const button = "grid w-12 shrink-0 place-items-center text-ink hover:bg-sky-tint active:bg-sky-tint";
   return (
-    <Field label="Quantity">
+    <Field label={label}>
       {(id) => (
         <div className={`flex min-h-13 overflow-hidden rounded-xl bg-white ring-1 ring-inset focus-within:ring-2 focus-within:ring-blue ${invalid ? "ring-danger" : "ring-line"}`}>
-          <button type="button" aria-label="One less" onClick={() => step(-1)} className={button}><Minus aria-hidden size={20} /></button>
+          <button type="button" aria-label={t("One less")} onClick={() => step(-1)} className={button}><Minus aria-hidden size={20} /></button>
           <input
             id={id}
             value={value}
@@ -196,7 +199,7 @@ export function QuantityField({ value, onChange, invalid }: { value: string; onC
             onChange={(event) => onChange(event.target.value.replace(/\D/g, ""))}
             className="w-full min-w-0 bg-transparent text-center text-xl font-semibold outline-none"
           />
-          <button type="button" aria-label="One more" onClick={() => step(1)} className={button}><Plus aria-hidden size={20} /></button>
+          <button type="button" aria-label={t("One more")} onClick={() => step(1)} className={button}><Plus aria-hidden size={20} /></button>
         </div>
       )}
     </Field>
@@ -244,9 +247,10 @@ export function AmountField({
 }
 
 export function MethodField({ value, onChange }: { value: Method | null; onChange: (value: Method) => void }) {
+  const t = useTranslate();
   return (
     <fieldset>
-      <legend className="mb-1.5 font-medium text-muted">Paid by</legend>
+      <legend className="mb-1.5 font-medium text-muted">{t("Paid by")}</legend>
       <div className="grid grid-cols-3 gap-2">
         {(Object.keys(METHOD_NAMES) as Method[]).map((method) => (
           <button
@@ -256,7 +260,7 @@ export function MethodField({ value, onChange }: { value: Method | null; onChang
             onClick={() => onChange(method)}
             className="min-h-13 rounded-xl bg-white text-lg font-medium ring-1 ring-inset ring-line hover:bg-sky-tint aria-pressed:bg-ink aria-pressed:text-white"
           >
-            {METHOD_NAMES[method]}
+            {t(METHOD_NAMES[method])}
           </button>
         ))}
       </div>

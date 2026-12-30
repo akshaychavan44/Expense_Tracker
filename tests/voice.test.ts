@@ -107,3 +107,17 @@ it("prefers the version of the speech that names a known product", () => {
   const heard = ["sell genes size 30 400 rupees", "sell jeans size 30 400 rupees"];
   expect(bestVoiceDraft(heard, catalog)).toMatchObject({ text: heard[1], draft: { product: "Jeans" } });
 });
+
+describe("one mic for each kind of entry", () => {
+  it.each(["2 jeans size 30 400 rupees", "add 2 jeans size 30 400 rupees", "bought 2 jeans size 30 400 rupees", "2 jeans size 30 stock 400 rupees"])("%s", (text) => {
+    expect(parseVoice(text, catalog, "sale")).toMatchObject({ type: "sale", product: "Jeans", quantity: 2, size: "30", amount: "400.00" });
+    expect(parseVoice(text, catalog, "stock")).toMatchObject({ type: "stock", product: "Jeans", quantity: 2, size: "30", price: "400.00" });
+  });
+
+  it("keeps suppliers apart from sales", () => {
+    expect(parseVoice("sell 2 jeans", catalog, "stock")).toMatchObject({ type: "stock", quantity: 2 });
+    expect(parseVoice("jeans", catalog, "stock")).toMatchObject({ type: "stock", quantity: null });
+    expect(parseVoice("paid sharma 500", catalog, "supplier")).toMatchObject({ type: "payment" });
+    expect(parseVoice("20 jeans from sharma 6000", catalog, "supplier")).toMatchObject({ type: "purchase", supplierId: "sharma traders" });
+  });
+});

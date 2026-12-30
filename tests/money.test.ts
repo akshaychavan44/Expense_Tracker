@@ -22,7 +22,7 @@ it("shows amounts the Indian way", () => {
 it("uses the Indian calendar day", () => {
   expect(today(new Date("2026-12-30T19:00:00Z"))).toBe("2026-12-31");
   expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
-  expect(formatDay("2026-12-29", "2026-12-30")).toBe("Yesterday");
+  expect(formatDay("2026-12-29", "en", "2026-12-30")).toBe("Yesterday");
   expect(isDay("2026-02-30")).toBe(false);
 });
 

@@ -90,7 +90,8 @@ export const stockSchema = z.object({
   id,
   product: name("Enter the product name."),
   size,
-  reason: z.enum(["count", "damaged", "returned"]),
+  /** "added" puts new pieces on top of what is there; "count" says what is there. */
+  reason: z.enum(["count", "added", "damaged", "returned"]),
   /** Null changes only the price. */
   quantity: z.number("Enter the number of pieces.").int("Enter a whole number of pieces.").min(0).max(100_000, "That quantity is too large.").nullable(),
   /** Selling price of one piece. Left out: stays as it is. Empty: removed. */

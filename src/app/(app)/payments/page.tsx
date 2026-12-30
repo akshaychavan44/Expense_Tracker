@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui";
 import { formatDay, today } from "@/lib/dates";
 import { isId } from "@/lib/ids";
 import { requireUser } from "@/server/auth";
+import { getTranslate } from "@/server/language";
 import { getSupplier } from "@/server/catalog";
 import { listPayments } from "@/server/payments";
 
@@ -14,6 +15,7 @@ export const metadata: Metadata = { title: "Pay a supplier" };
 
 export default async function PaymentsPage({ searchParams }: PageProps<"/payments">) {
   await requireUser();
+  const t = await getTranslate();
   const { supplier: asked, show } = await searchParams;
   const limit = limitFrom(show);
   const [supplier, list] = await Promise.all([
@@ -26,10 +28,10 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
       <PaymentEntry key={supplier?.id} values={supplier ? { supplier: supplier.name, amount: null, method: null, date: today() } : undefined} />
       {list.length > 0 && (
         <section className="mt-10">
-          <h2 className="display mb-3 text-2xl">Past payments</h2>
+          <h2 className="display mb-3 text-2xl">{t("Past payments")}</h2>
           <Rows>
             {list.slice(0, limit).map((payment) => (
-              <EntryRow key={payment.id} kind="payment" href={`/payments/${payment.id}`} title={payment.supplier} detail={`${METHOD_NAMES[payment.method]}, ${formatDay(payment.date)}`} amount={payment.amount} />
+              <EntryRow key={payment.id} kind="payment" href={`/payments/${payment.id}`} title={payment.supplier} detail={`${t(METHOD_NAMES[payment.method])}, ${formatDay(payment.date, t.language)}`} amount={payment.amount} />
             ))}
           </Rows>
           <ShowMore path="/payments" limit={limit} more={list.length > limit} />
