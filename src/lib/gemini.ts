@@ -3,10 +3,10 @@
 // Kept free of imports so that scripts/check-gemini.mjs can run it directly.
 
 const URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
-/** Understands best. "low" is the least thinking this model allows. */
-const MAIN = { model: "gemini-3.8-flash", thinking: "low" };
-/** Quicker and simpler. Asked as well when the main one is slow or fails. */
-const BACKUP = { model: "gemini-3.5-flash-lite", thinking: "minimal" };
+/** Reads the shop's sentences just as well as the larger model, in about a third of the time. */
+const MAIN = { model: "gemini-3.5-flash-lite", thinking: "minimal" };
+/** Asked as well when the main one is slow or fails. "low" is the least thinking it allows. */
+const BACKUP = { model: "gemini-3.8-flash", thinking: "low" };
 const PATIENCE = 2_500;
 /** For both together. After this the shopkeeper has waited long enough. */
 const TIMEOUT = 8_000;

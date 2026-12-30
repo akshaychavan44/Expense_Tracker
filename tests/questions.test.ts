@@ -90,7 +90,7 @@ it("tries the second model when the first is busy", async () => {
   expect(google).toHaveBeenCalledTimes(2);
 });
 
-it("asks the quick model as well when the main one is slow, and drops the slow one", async () => {
+it("asks the backup model as well when the main one is slow, and drops the slow one", async () => {
   let dropped = false;
   google.mockImplementationOnce((_, init) => new Promise((_resolve, reject) => {
     init!.signal!.addEventListener("abort", () => {
@@ -99,7 +99,7 @@ it("asks the quick model as well when the main one is slow, and drops the slow o
     });
   }));
   expect(await ask({ question: "sales_total" })).toHaveLength(1);
-  expect(google.mock.calls.map(([, init]) => JSON.parse(String(init!.body)).model)).toEqual(["gemini-3.8-flash", "gemini-3.5-flash-lite"]);
+  expect(google.mock.calls.map(([, init]) => JSON.parse(String(init!.body)).model)).toEqual(["gemini-3.5-flash-lite", "gemini-3.8-flash"]);
   expect(dropped).toBe(true);
 });
 
