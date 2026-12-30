@@ -216,6 +216,33 @@ describe("selling price", () => {
     expect(parse({ reason: "damaged", price: "400" })).toBe(false);
   });
 
+  it("is the rate in the sales book, next to what the customer paid", async () => {
+    const book = async () => (await getSalesDay(today())).sales.map((row) => [row.size, row.rate, row.amount]);
+    const early = sale({ size: "32", quantity: 2, amount: "700" });
+    await createSale(early);
+    await adjustStock(count(5, { price: "400" }));
+    const kept = sale({ amount: "300" });
+    await createSale(kept);
+    await createSale(sale({ amount: "350", tagPrice: "500" }));
+    expect(await book()).toEqual([["32", null, "700.00"], ["30", "400.00", "300.00"], ["30", "500.00", "350.00"]]);
+    // A price added later fills the gap, and a changed one leaves noted rates alone.
+    await adjustStock(count(5, { size: "32", price: "450" }));
+    await adjustStock(count(5, { price: "420" }));
+    expect(await book()).toEqual([["32", "450.00", "700.00"], ["30", "400.00", "300.00"], ["30", "500.00", "350.00"]]);
+  });
+
+  it("follows a sale that is corrected to another size, but a typed rate stays", async () => {
+    await adjustStock(count(5, { price: "400" }));
+    await adjustStock(count(5, { size: "32", price: "450" }));
+    const entry = sale();
+    await createSale(entry);
+    await updateSale(entry.id, { ...entry, size: "32", tagPrice: "400.00" });
+    expect((await getSalesDay(today())).sales[0].rate).toBe("450.00");
+    await updateSale(entry.id, { ...entry, size: "32", tagPrice: "500.00" });
+    await updateSale(entry.id, { ...entry, size: "30", tagPrice: "500.00" });
+    expect((await getSalesDay(today())).sales[0].rate).toBe("500.00");
+  });
+
   it("goes away with a removed stock item", async () => {
     await adjustStock(count(5, { price: "400" }));
     await removeStockItem("Jeans", "30");
@@ -292,12 +319,12 @@ describe("correcting suppliers and products", () => {
     expect(await stockOf("Jeans", "30")).toMatchObject({ quantity: 4 });
   });
 
-  it("keeps the tag price and the order of the day", async () => {
+  it("shows the tag price as the rate, and keeps the order of the day", async () => {
     const first = sale({ tagPrice: "500" });
     await createSale(first);
     await createSale(sale({ product: "Shirt", tagPrice: "" }));
-    expect((await getSalesDay(today())).sales.map((row) => [row.product, row.tagPrice])).toEqual([["Jeans", "500.00"], ["Shirt", null]]);
+    expect((await getSalesDay(today())).sales.map((row) => [row.product, row.rate])).toEqual([["Jeans", "500.00"], ["Shirt", null]]);
     await updateSale(first.id, { ...first, tagPrice: null });
-    expect((await getSalesDay(today())).sales[0].tagPrice).toBeNull();
+    expect((await getSalesDay(today())).sales[0].rate).toBeNull();
   });
 });

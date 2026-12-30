@@ -38,6 +38,9 @@ export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
         <span className="text-muted">{t("Total for {month}", { month: formatMonth(day, t.language) })}</span>
         <span className="money text-xl">{formatRupees(monthTotal)}</span>
       </p>
+      {sales.some((sale) => sale.rate === null) && (
+        <Link href="/stock" className="mt-3 flex min-h-11 items-center justify-center text-center font-semibold underline underline-offset-4">{t("No rate on a line? Add its price in Stock.")}</Link>
+      )}
       {sales.length > 0 && <p className="mt-3 text-center text-muted">{t("Tap a line to change or delete it.")}</p>}
     </>
   );

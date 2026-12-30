@@ -13,9 +13,15 @@ export type SaleRow = {
   size: string;
   quantity: number;
   amount: string;
-  tagPrice: string | null;
+  /** Price of one piece: noted with the sale, or else the one in Stock. */
+  rate: string | null;
   createdAt: string;
 };
+
+async function priceInStock(tx: Tx, variantId: string): Promise<string | null> {
+  const [variant] = await tx.select({ price: variants.price }).from(variants).where(eq(variants.id, variantId));
+  return variant?.price ?? null;
+}
 
 async function insertSale(tx: Tx, input: SaleInput): Promise<void> {
   // The id comes from the phone. A second tap or a network retry finds it already saved.
@@ -27,9 +33,11 @@ async function insertSale(tx: Tx, input: SaleInput): Promise<void> {
     .returning({ id: sales.id });
   if (inserted.length === 0) return;
   const variantId = await findOrCreateVariant(tx, input.product, input.size);
+  // Kept with the sale, so a later price in Stock does not change the rate in the book.
+  const tagPrice = input.tagPrice ?? (await priceInStock(tx, variantId));
   await tx
     .insert(saleItems)
-    .values({ saleId: input.id, variantId, quantity: input.quantity, amount: input.amount, tagPrice: input.tagPrice });
+    .values({ saleId: input.id, variantId, quantity: input.quantity, amount: input.amount, tagPrice });
 }
 
 export async function createSale(input: SaleInput): Promise<void> {
@@ -52,9 +60,15 @@ export async function updateSale(id: string, input: SaleInput): Promise<void> {
       .returning({ id: sales.id });
     if (updated.length === 0) throw notFound();
     const variantId = await findOrCreateVariant(tx, input.product, input.size);
+    const [old] = await tx.select().from(saleItems).where(eq(saleItems.saleId, id));
+    let tagPrice = input.tagPrice;
+    // Corrected to another product or size: a rate that came from Stock must follow it.
+    if (tagPrice && old.variantId !== variantId && tagPrice === old.tagPrice && tagPrice === (await priceInStock(tx, old.variantId))) {
+      tagPrice = await priceInStock(tx, variantId);
+    }
     await tx
       .update(saleItems)
-      .set({ variantId, quantity: input.quantity, amount: input.amount, tagPrice: input.tagPrice })
+      .set({ variantId, quantity: input.quantity, amount: input.amount, tagPrice })
       .where(eq(saleItems.saleId, id));
   });
 }
@@ -111,7 +125,7 @@ export async function getSalesDay(day: string) {
   const db = getDb();
   const [list, totals] = await Promise.all([
     db.execute<SaleRow>(sql`
-      select s.id, p.name as product, v.size, i.quantity, i.amount::text as amount, i.tag_price::text as "tagPrice",
+      select s.id, p.name as product, v.size, i.quantity, i.amount::text as amount, coalesce(i.tag_price, v.price)::text as rate,
              to_char(s.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "createdAt"
       from sales s
       join sale_items i on i.sale_id = s.id

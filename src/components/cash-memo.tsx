@@ -41,7 +41,7 @@ export function CashMemo({ day, sales, total }: { day: string; sales: SaleRow[];
                   <span className="sr-only">, <Say>edit or delete</Say></span>
                 </Link>
               </TableCell>
-              <TableCell className={`border-r ${line} text-right text-muted tabular-nums`}>{sale.tagPrice ? plain(sale.tagPrice) : "–"}</TableCell>
+              <TableCell className={`border-r ${line} text-right text-muted tabular-nums`}>{sale.rate ? plain(sale.rate) : "–"}</TableCell>
               <TableCell className="money text-right text-lg">{plain(sale.amount)}</TableCell>
             </TableRow>
           ))}

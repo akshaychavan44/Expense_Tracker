@@ -122,7 +122,7 @@ export function SaleForm({
             <AmountField large label={askAmount ? "How much?" : "Customer paid"} value={amount} onChange={setTypedAmount} invalid={error?.field === "amount"} autoFocus={askAmount} hint={stockNote ? `${stockNote}. ${t("Change it if the customer paid less.")}` : Number(quantity) > 1 ? t("Total for all {n} pieces", { n: quantity }) : undefined} />
           </div>
         )}
-        {!short && <AmountField label="Tag price (optional)" value={tagPrice} onChange={setTagPrice} invalid={error?.field === "tagPrice"} hint="Price on the tag for one piece. Shown as Rate in the book." />}
+        {!short && <AmountField label="Tag price (optional)" value={tagPrice} onChange={setTagPrice} invalid={error?.field === "tagPrice"} hint="Shown as Rate in the book. Leave it empty to use the Stock price." />}
         {!short && <DateField value={date} onChange={setDate} />}
       </div>
       {error && <ErrorNote>{error.message}</ErrorNote>}
