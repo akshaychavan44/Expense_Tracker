@@ -90,9 +90,30 @@ it("tries the second model when the first is busy", async () => {
   expect(google).toHaveBeenCalledTimes(2);
 });
 
+it("asks the quick model as well when the main one is slow, and drops the slow one", async () => {
+  let dropped = false;
+  google.mockImplementationOnce((_, init) => new Promise((_resolve, reject) => {
+    init!.signal!.addEventListener("abort", () => {
+      dropped = true;
+      reject(new Error("aborted"));
+    });
+  }));
+  expect(await ask({ question: "sales_total" })).toHaveLength(1);
+  expect(google.mock.calls.map(([, init]) => JSON.parse(String(init!.body)).model)).toEqual(["gemini-3.8-flash", "gemini-3.5-flash-lite"]);
+  expect(dropped).toBe(true);
+});
+
+it("does not pay for a second answer when the first is quick", async () => {
+  await ask({ question: "sales_total" });
+  await new Promise((resolve) => setTimeout(resolve, 2_700));
+  expect(google).toHaveBeenCalledTimes(1);
+});
+
 it("reports a failure, so the phone reads the sentence itself", async () => {
   google.mockResolvedValueOnce(new Response("bad key", { status: 400 }));
+  google.mockResolvedValueOnce(new Response("bad key", { status: 400 }));
   await expect(understand(["x"])).rejects.toMatchObject({ code: "no_ai" });
+  google.mockResolvedValueOnce(Response.json({ status: "incomplete", steps: [] }));
   google.mockResolvedValueOnce(Response.json({ status: "incomplete", steps: [] }));
   await expect(understand(["x"])).rejects.toMatchObject({ code: "no_ai" });
   vi.stubEnv("GEMINI_API_KEY", "");

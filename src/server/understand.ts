@@ -16,7 +16,7 @@ export async function understand(heard: string[]): Promise<Understood> {
   if (!key) throw new AppError(503, "no_ai", "Smart voice is not set up.");
   const catalog = await getCatalog();
   const today = dayNow();
-  const reply = await askGemini(key, {
+  const { reply } = await askGemini(key, {
     heard,
     today,
     products: catalog.products.slice(0, MOST_NAMES).map((item) => item.name),

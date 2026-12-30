@@ -3,8 +3,11 @@
 // Kept free of imports so that scripts/check-gemini.mjs can run it directly.
 
 const URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
-/** The second is asked only when the first is too busy to answer. */
-const MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
+/** Understands best. "low" is the least thinking this model allows. */
+const MAIN = { model: "gemini-3.8-flash", thinking: "low" };
+/** Quicker and simpler. Asked as well when the main one is slow or fails. */
+const BACKUP = { model: "gemini-3.5-flash-lite", thinking: "minimal" };
+const PATIENCE = 2_500;
 /** For both together. After this the shopkeeper has waited long enough. */
 const TIMEOUT = 8_000;
 
@@ -103,38 +106,62 @@ export type GeminiQuestion = {
   today: string;
 };
 
-export async function askGemini(key: string, question: GeminiQuestion): Promise<GeminiReply> {
+async function askModel(
+  { model, thinking }: typeof MAIN,
+  key: string,
+  question: GeminiQuestion,
+  signal: AbortSignal,
+): Promise<GeminiReply> {
   const weekday = new Intl.DateTimeFormat("en", { weekday: "long", timeZone: "UTC" }).format(
     new Date(`${question.today}T00:00:00Z`),
   );
-  const signal = AbortSignal.timeout(TIMEOUT);
-  const request = (model: string) =>
-    fetch(URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Api-Revision": "2026-05-20",
-        "x-goog-api-key": key,
-      },
-      body: JSON.stringify({
-        model,
-        store: false, // Google need not keep the shop's words for a later turn.
-        system_instruction: INSTRUCTIONS,
-        input: JSON.stringify({ ...question, today: `${weekday} ${question.today}` }),
-        generation_config: { thinking_level: "minimal", max_output_tokens: 2000 },
-        response_format: { type: "text", mime_type: "application/json", schema },
-      }),
-      signal,
-    });
-  let response = await request(MODELS[0]);
-  if (response.status === 503 || response.status === 429) response = await request(MODELS[1]);
+  const response = await fetch(URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Api-Revision": "2026-05-20",
+      "x-goog-api-key": key,
+    },
+    body: JSON.stringify({
+      model,
+      store: false, // Google need not keep the shop's words for a later turn.
+      system_instruction: INSTRUCTIONS,
+      input: JSON.stringify({ ...question, today: `${weekday} ${question.today}` }),
+      generation_config: { thinking_level: thinking, max_output_tokens: 4000 },
+      response_format: { type: "text", mime_type: "application/json", schema },
+    }),
+    signal,
+  });
   if (!response.ok) {
     const problem = (await response.text()).slice(0, 300);
-    throw new Error(`Gemini answered ${response.status}: ${problem}`);
+    throw new Error(`${model} answered ${response.status}: ${problem}`);
   }
   const result = await response.json();
   const step = result.steps?.findLast((item: { type: string }) => item.type === "model_output");
   const reply = step?.content?.map((part: { text?: string }) => part.text ?? "").join("");
-  if (result.status !== "completed" || !reply) throw new Error(`Gemini gave no answer (${result.status}).`);
+  if (result.status !== "completed" || !reply) throw new Error(`${model} gave no answer (${result.status}).`);
   return JSON.parse(reply);
+}
+
+/** The first good answer wins, and the other request is dropped. */
+export async function askGemini(key: string, question: GeminiQuestion): Promise<{ reply: GeminiReply; model: string }> {
+  const done = new AbortController();
+  const signal = AbortSignal.any([done.signal, AbortSignal.timeout(TIMEOUT)]);
+  const ask = async (choice: typeof MAIN) => ({ reply: await askModel(choice, key, question, signal), model: choice.model });
+
+  const main = ask(MAIN);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, PATIENCE);
+  });
+  const backup = Promise.race([slow, main.then(() => new Promise<never>(() => {}), () => {})]).then(() => ask(BACKUP));
+  try {
+    return await Promise.any([main, backup]);
+  } catch (error) {
+    const reasons = error instanceof AggregateError ? error.errors : [error];
+    throw new Error(reasons.map((reason) => (reason as Error).message).join(" | "));
+  } finally {
+    clearTimeout(timer);
+    done.abort();
+  }
 }

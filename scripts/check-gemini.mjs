@@ -24,16 +24,19 @@ const sentences = [
 if (!key) {
   console.log("Gemini check: no key here, the app uses its own voice reading.");
 } else {
-  await Promise.all(
-    sentences.map(async (heard) => {
+  // Three at a time: a burst of every sentence at once is slower than real use.
+  const waiting = [...sentences];
+  const work = async () => {
+    for (let heard = waiting.shift(); heard; heard = waiting.shift()) {
       const start = Date.now();
       try {
-        const reply = await askGemini(key, { heard, products, suppliers, today: "2026-12-30" });
+        const { reply, model } = await askGemini(key, { heard, products, suppliers, today: "2026-12-30" });
         const said = Object.entries(reply).filter(([, v]) => v !== null && v !== "none" && !(Array.isArray(v) && !v.length));
-        console.log(`Gemini check: "${heard[0]}" -> ${JSON.stringify(Object.fromEntries(said))} (${Date.now() - start} ms)`);
+        console.log(`Gemini check: ${Date.now() - start} ms ${model} "${heard[0]}" -> ${JSON.stringify(Object.fromEntries(said))}`);
       } catch (error) {
-        console.log(`Gemini check: "${heard[0]}" FAILED: ${error.message}`);
+        console.log(`Gemini check: ${Date.now() - start} ms FAILED "${heard[0]}": ${error.message}`);
       }
-    }),
-  );
+    }
+  };
+  await Promise.all([work(), work(), work()]);
 }
