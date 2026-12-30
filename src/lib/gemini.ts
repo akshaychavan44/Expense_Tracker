@@ -10,7 +10,7 @@ const TIMEOUT = 8_000;
 
 export const QUESTIONS = [
   "none", "sales_total", "best_products", "best_sizes", "stock_left", "low_stock",
-  "supplier_owed", "purchases_total", "payments_total", "day_summary", "help", "other",
+  "supplier_owed", "purchases_total", "payments_total", "day_summary", "day_book", "help", "other",
 ] as const;
 
 export const HELP_TOPICS = [
@@ -20,7 +20,7 @@ export type HelpTopic = (typeof HELP_TOPICS)[number];
 
 export type GeminiReply = {
   intent: "sale" | "purchase" | "payment" | "question" | "unclear";
-  items: { product: string; size: string; quantity: number; amount: number | null; amount_is: "total" | "each" }[];
+  items: { product: string; size: string; quantity: number; amount: number | null; tag_price: number | null; amount_is: "total" | "each" }[];
   supplier: string | null;
   bill_number: string | null;
   bill_total: number | null;
@@ -48,9 +48,10 @@ const properties = {
         size: { type: "string", description: "Empty when not said" },
         quantity: { type: "integer" },
         amount: number,
+        tag_price: { ...number, description: "Price printed on the tag of a sold item, only when said" },
         amount_is: { type: "string", enum: ["total", "each"] },
       },
-      required: ["product", "size", "quantity", "amount", "amount_is"],
+      required: ["product", "size", "quantity", "amount", "tag_price", "amount_is"],
     },
   },
   supplier: text,
@@ -77,6 +78,7 @@ Entries
 - payment: money given to a supplier for what is owed. "paid" is the amount.
 - Quantity is 1 when not said. A dozen is 12.
 - "amount" is the money said for that item, exactly as said. Do not multiply, add or estimate. Use amount_is "each" for a price per piece. Use null when no price was said. Never invent a price.
+- tag_price is for sales: the printed price, called tag price, MRP or rate, when the amount paid is said as well. "Shirt 12 rate 500, 350" is tag_price 500 and amount 350. With only one price, that price is the amount and tag_price is null.
 - Sizes are usually 12 to 40, ages such as "2-3 years", or letters such as XL.
 - "150" after "2 leggings" is an amount. "Shirt 12 350" is size 12, amount 350.
 
@@ -87,7 +89,7 @@ Names
 
 Questions
 - question is "none" unless intent is "question".
-- sales_total: how much was sold. best_products and best_sizes: what sells most. stock_left: pieces left, of question_product if named. low_stock: what is running out. supplier_owed: what is owed, to "supplier" if named. purchases_total and payments_total: bought from, or paid to, suppliers. day_summary: a summary of one day.
+- sales_total: how much was sold. best_products and best_sizes: what sells most. stock_left: pieces left, of question_product if named. low_stock: what is running out. supplier_owed: what is owed, to "supplier" if named. purchases_total and payments_total: bought from, or paid to, suppliers. day_summary: a summary of one day. day_book: to see the list, page or book of sales of one day, such as "show today's sale".
 - help: how to use this app, or what it can do. Set help_topic: features (what it can do), sale, purchase (supplier bills), payment, supplier (adding one), stock (counting, damaged), edit (correct or delete an entry), summary, questions, backup (also Excel and restore), password. "How do I add a sale" is help, not a sale.
 - other: anything else, including profit.
 - Fill from and to when a period is said. "This month" runs from the first of the month to today.

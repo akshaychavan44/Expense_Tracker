@@ -11,12 +11,14 @@ export type Understood =
   | ({ type: "payment"; amount: string | null; method: Method | null; date: string } & SupplierDraft)
   | { type: "answer"; sentences: string[] }
   | { type: "summary"; day: string }
+  /** The page of the sales book for one day. */
+  | { type: "book"; day: string }
   | { type: "unclear" };
 
 export function fromDraft(draft: VoiceDraft, date: string): Understood {
   if (draft.type === "payment") return { ...draft, date };
-  const { product, productMatch, size, quantity, amount } = draft;
-  const items = [{ product, productMatch, size, quantity, amount }];
+  const { product, productMatch, size, quantity, amount, tagPrice } = draft;
+  const items = [{ product, productMatch, size, quantity, amount, tagPrice }];
   if (draft.type === "sale") return { type: "sales", items, date };
   const { supplierId, supplierName, supplierMatch, billNumber, paidNow, method } = draft;
   return { type: "purchase", items, total: amount, billNumber, paidNow, method, date, supplierId, supplierName, supplierMatch };
@@ -58,6 +60,7 @@ export function fromReply(reply: GeminiReply, heard: readonly string[], catalog:
       size: cleanSize(raw.size).slice(0, 20),
       quantity,
       amount: said && raw.amount_is === "each" ? fromPaise(toPaise(said) * quantity) : said,
+      tagPrice: spokenAmount(raw.tag_price),
     };
   };
   const supplier = (): SupplierDraft => {

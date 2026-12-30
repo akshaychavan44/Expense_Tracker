@@ -23,6 +23,17 @@ export function askedSummary(alternatives: readonly string[]): "today" | "yester
   return YESTERDAY.test(asked) ? "yesterday" : "today";
 }
 
+const BOOK = /^\W*(?:please )?(?:show|open|see)?(?: me)? ?(?:the )?(today|yesterday)?(?:'?s)? ?(?:sales?|book|sales? book|sales? page|sales? list|cash memo|memo|note ?book|khata|khata ?book)\W*$/;
+
+/** "Today's sale" or "show yesterday's book": opens that page of the sales book. */
+export function askedBook(alternatives: readonly string[]): "today" | "yesterday" | null {
+  for (const text of alternatives) {
+    const match = BOOK.exec(text.toLowerCase().replace(/’/g, "'"));
+    if (match) return match[1] === "yesterday" ? "yesterday" : "today";
+  }
+  return null;
+}
+
 const pieces = (count: number) => `${count} ${count === 1 ? "piece" : "pieces"}`;
 
 /** Longer lists take minutes to hear, so the rest is left for the screen. */

@@ -18,6 +18,7 @@ export function SalesListForm({ items, date, onSaved }: { items: ItemDraft[]; da
       size: item.size,
       quantity: String(item.quantity),
       amount: item.amount ? amountForInput(item.amount) : "",
+      tagPrice: item.tagPrice ? amountForInput(item.tagPrice) : "",
       heard: item.productMatch === "guess" ? item.product : null,
     })),
   );
@@ -39,7 +40,7 @@ export function SalesListForm({ items, date, onSaved }: { items: ItemDraft[]; da
           method: "POST",
           url: "/api/sales/batch",
           body: {
-            sales: lines.map(({ id, product, size, quantity, amount }) => ({ id, date, product, size, quantity: Number(quantity), amount })),
+            sales: lines.map(({ id, product, size, quantity, amount, tagPrice }) => ({ id, date, product, size, quantity: Number(quantity), amount, tagPrice })),
           },
           saved: `Saved ${lines.length} ${lines.length === 1 ? "sale" : "sales"}, ${formatRupees(total)}`,
         });
@@ -66,7 +67,10 @@ export function SalesListForm({ items, date, onSaved }: { items: ItemDraft[]; da
               <SizeField product={line.product} value={line.size} onChange={(size) => change(line.id, { size })} />
               <QuantityField value={line.quantity} onChange={(quantity) => change(line.id, { quantity })} invalid={invalid("quantity")} />
             </div>
-            <AmountField label={line.amount ? "Customer paid" : "How much?"} value={line.amount} onChange={(amount) => change(line.id, { amount })} invalid={invalid("amount")} />
+            <div className="grid grid-cols-2 items-start gap-3">
+              <AmountField label="Tag (optional)" value={line.tagPrice} onChange={(tagPrice) => change(line.id, { tagPrice })} invalid={invalid("tagPrice")} />
+              <AmountField label={line.amount ? "Paid" : "How much?"} value={line.amount} onChange={(amount) => change(line.id, { amount })} invalid={invalid("amount")} />
+            </div>
           </section>
         );
       })}

@@ -13,6 +13,7 @@ export type SaleRow = {
   size: string;
   quantity: number;
   amount: string;
+  tagPrice: string | null;
   createdAt: string;
 };
 
@@ -20,14 +21,15 @@ async function insertSale(tx: Tx, input: SaleInput): Promise<void> {
   // The id comes from the phone. A second tap or a network retry finds it already saved.
   const inserted = await tx
     .insert(sales)
-    .values({ id: input.id, saleDate: input.date })
+    // The clock, not the transaction time, so sales saved together keep their order.
+    .values({ id: input.id, saleDate: input.date, createdAt: sql`clock_timestamp()` })
     .onConflictDoNothing()
     .returning({ id: sales.id });
   if (inserted.length === 0) return;
   const variantId = await findOrCreateVariant(tx, input.product, input.size);
   await tx
     .insert(saleItems)
-    .values({ saleId: input.id, variantId, quantity: input.quantity, amount: input.amount });
+    .values({ saleId: input.id, variantId, quantity: input.quantity, amount: input.amount, tagPrice: input.tagPrice });
 }
 
 export async function createSale(input: SaleInput): Promise<void> {
@@ -52,7 +54,7 @@ export async function updateSale(id: string, input: SaleInput): Promise<void> {
     const variantId = await findOrCreateVariant(tx, input.product, input.size);
     await tx
       .update(saleItems)
-      .set({ variantId, quantity: input.quantity, amount: input.amount })
+      .set({ variantId, quantity: input.quantity, amount: input.amount, tagPrice: input.tagPrice })
       .where(eq(saleItems.saleId, id));
   });
 }
@@ -75,6 +77,7 @@ export async function getSale(id: string) {
       size: variants.size,
       quantity: saleItems.quantity,
       amount: saleItems.amount,
+      tagPrice: saleItems.tagPrice,
     })
     .from(sales)
     .innerJoin(saleItems, eq(saleItems.saleId, sales.id))
@@ -103,18 +106,19 @@ export async function getSoldItems(day: string): Promise<SoldItem[]> {
   }));
 }
 
+/** A day in the order it happened, like a page of the paper book. */
 export async function getSalesDay(day: string) {
   const db = getDb();
   const [list, totals] = await Promise.all([
     db.execute<SaleRow>(sql`
-      select s.id, p.name as product, v.size, i.quantity, i.amount::text as amount,
+      select s.id, p.name as product, v.size, i.quantity, i.amount::text as amount, i.tag_price::text as "tagPrice",
              to_char(s.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "createdAt"
       from sales s
       join sale_items i on i.sale_id = s.id
       join product_variants v on v.id = i.variant_id
       join products p on p.id = v.product_id
       where s.sale_date = ${day} and s.deleted_at is null
-      order by s.created_at desc`),
+      order by s.created_at, s.id`),
     db.execute<{ day: string; month: string }>(sql`
       select coalesce(sum(i.amount) filter (where s.sale_date = ${day}), 0)::numeric(12,2)::text as day,
              coalesce(sum(i.amount), 0)::numeric(12,2)::text as month

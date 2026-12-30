@@ -45,6 +45,8 @@ const backupSchema = z.object({
       openingBalance: money,
       createdAt: when,
       updatedAt: when,
+      // Files made before suppliers could be deleted, or tag prices noted, lack these.
+      deletedAt: when.nullable().default(null),
     }),
   ),
   sales: z.array(
@@ -52,7 +54,7 @@ const backupSchema = z.object({
       id,
       saleDate: day,
       ...lifetime,
-      items: z.array(z.object({ variantId: id, quantity: pieces, amount: money })),
+      items: z.array(z.object({ variantId: id, quantity: pieces, amount: money, tagPrice: money.nullable().default(null) })),
     }),
   ),
   purchases: z.array(
@@ -117,7 +119,7 @@ export async function createBackup(userId: string): Promise<Uint8Array<ArrayBuff
         suppliers: await tx.select().from(suppliers),
         sales: (await tx.select().from(sales)).map((sale) => ({
           ...sale,
-          items: (saleLines.get(sale.id) ?? []).map(({ variantId, quantity, amount }) => ({ variantId, quantity, amount })),
+          items: (saleLines.get(sale.id) ?? []).map(({ variantId, quantity, amount, tagPrice }) => ({ variantId, quantity, amount, tagPrice })),
         })),
         purchases: (await tx.select().from(purchases)).map((bill) => ({
           ...bill,
@@ -179,8 +181,11 @@ async function restoreProducts(tx: Tx, backup: Backup): Promise<Map<string, stri
     tx.insert(products).values(rows).onConflictDoNothing().returning({ id: products.id }),
   );
   // The same product may have been entered again since, under a new id.
-  const productByKey = new Map((await tx.select().from(products)).map((row) => [row.nameKey, row.id]));
-  const productIds = new Map(backup.products.map((row) => [row.id, lookup(productByKey, row.nameKey)]));
+  // By id first: a product renamed since the backup is still the same product.
+  const here = await tx.select().from(products);
+  const known = new Set(here.map((row) => row.id));
+  const productByKey = new Map(here.map((row) => [row.nameKey, row.id]));
+  const productIds = new Map(backup.products.map((row) => [row.id, known.has(row.id) ? row.id : lookup(productByKey, row.nameKey)]));
 
   const rows = backup.variants.map((row) => ({ ...row, productId: lookup(productIds, row.productId) }));
   await inBatches(rows, (batch) =>

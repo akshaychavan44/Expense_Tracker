@@ -7,7 +7,7 @@ import { users } from "@/db/schema";
 import { today } from "@/lib/dates";
 import { paymentSchema, purchaseSchema, saleSchema, stockSchema } from "@/lib/schemas";
 import { createBackup, getLastBackup, restoreBackup } from "@/server/backup";
-import { createSupplier, listSuppliers, updateSupplier } from "@/server/catalog";
+import { createSupplier, deleteSupplier, listProducts, listSuppliers, renameProduct, updateSupplier } from "@/server/catalog";
 import { getDashboard } from "@/server/dashboard";
 import { createExcel, getSheets } from "@/server/excel";
 import { getLedger } from "@/server/ledger";
@@ -45,7 +45,7 @@ async function fillShop() {
     }),
   );
   await createPayment(paymentSchema.parse({ id: randomUUID(), supplierId: id, amount: "8000", method: "upi", date: today() }));
-  await createSale(sale());
+  await createSale(sale({ tagPrice: "449" }));
   await createSale(sale({ product: "Leggings", size: "", amount: "150" }));
   const removed = sale({ amount: "999" });
   await createSale(removed);
@@ -86,6 +86,8 @@ describe("backup", () => {
     const id = await fillShop();
     const file = await createBackup(userId);
     await createSale(sale({ amount: "100" }));
+    await renameProduct((await listProducts()).find((item) => item.name === "Shirt")!.id, "Formal shirt");
+    await deleteSupplier((await createSupplier({ name: "Mistake", phone: "", openingBalance: "0" })).id);
     await updateSupplier(id, { name: "Sharma and Sons", phone: "", openingBalance: "5000.00" });
     const before = await everything();
     await restoreBackup(file);
@@ -124,6 +126,9 @@ describe("backup", () => {
     ];
     for (const file of files) await expect(restoreBackup(file)).rejects.toMatchObject({ code: "not_a_backup" });
     expect(await everything()).toEqual(before);
+    // Files from before tag prices and deleted suppliers must keep working.
+    for (const entry of good.sales) for (const item of entry.items) delete item.tagPrice;
+    for (const supplier of good.suppliers) delete supplier.deletedAt;
     // A phone may unpack the file by itself.
     await wipe();
     expect(await restoreBackup(Buffer.from(JSON.stringify(good)))).toMatchObject({ sales: 3 });

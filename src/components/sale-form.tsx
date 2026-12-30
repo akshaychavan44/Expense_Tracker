@@ -10,7 +10,7 @@ import { AmountField, DateField, ProductField, QuantityField, SizeField } from "
 import { pieces } from "./rows";
 import { Button, ErrorNote } from "./ui";
 
-export type SaleValues = { product: string; size: string; quantity: number; amount: string | null; date: string };
+export type SaleValues = { product: string; size: string; quantity: number; amount: string | null; tagPrice?: string | null; date: string };
 
 function useStockNote(product: string, size: string, quantity: number, editing: boolean) {
   const { products } = useCatalog();
@@ -25,7 +25,7 @@ function useStockNote(product: string, size: string, quantity: number, editing: 
   return { low: false, text: `${stock.quantity} in stock, ${stock.quantity - quantity} left after this` };
 }
 
-function SaleSummary({ product, size, quantity, amount, date, check }: { product: string; size: string; quantity: string; amount: string | null; date: string; check?: boolean }) {
+function SaleSummary({ product, size, quantity, amount, tagPrice, date, check }: { product: string; size: string; quantity: string; amount: string | null; tagPrice: string; date: string; check?: boolean }) {
   const parsed = amount && parseAmount(amount);
   return (
     <div className="text-center">
@@ -34,6 +34,7 @@ function SaleSummary({ product, size, quantity, amount, date, check }: { product
       {date !== today() && <p className="mt-1 text-lg font-medium text-purchase">{formatDay(date)}</p>}
       {check && <p className="mt-2 font-medium text-purchase">Check this name. It sounded close.</p>}
       {parsed && <p className="money mt-4 text-6xl leading-none">{formatRupees(parsed)}</p>}
+      {tagPrice && <p className="mt-2 text-lg text-muted">Tag price {formatRupees(parseAmount(tagPrice)!)}</p>}
     </div>
   );
 }
@@ -60,6 +61,7 @@ export function SaleForm({
   const [size, setSize] = useState(initial?.size ?? "");
   const [quantity, setQuantity] = useState(String(initial?.quantity ?? 1));
   const [amount, setAmount] = useState(initial?.amount ? amountForInput(initial.amount) : "");
+  const [tagPrice, setTagPrice] = useState(initial?.tagPrice ? amountForInput(initial.tagPrice) : "");
   const [date, setDate] = useState(initial?.date ?? today());
   const stock = useStockNote(product, size, Number(quantity), saleId !== undefined);
 
@@ -71,6 +73,7 @@ export function SaleForm({
     setSize("");
     setQuantity("1");
     setAmount("");
+    setTagPrice("");
   });
 
   return (
@@ -83,7 +86,7 @@ export function SaleForm({
         save({
           method: saleId ? "PUT" : "POST",
           url: saleId ? `/api/sales/${saleId}` : "/api/sales",
-          body: { id: saleId ?? id, date, product, size, quantity: Number(quantity), amount },
+          body: { id: saleId ?? id, date, product, size, quantity: Number(quantity), amount, tagPrice },
           saved: `Saved: ${product.trim()}${parsed ? `, ${formatRupees(parsed)}` : ""}`,
         });
       }}
@@ -91,7 +94,7 @@ export function SaleForm({
     >
       <div className="eyelet space-y-5 rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgb(27_29_41/0.06),0_12px_28px_-16px_rgb(27_29_41/0.25)]">
         {short ? (
-          <SaleSummary product={product} size={size} quantity={quantity} amount={askAmount ? null : amount} date={date} check={checkProduct} />
+          <SaleSummary product={product} size={size} quantity={quantity} amount={askAmount ? null : amount} tagPrice={tagPrice} date={date} check={checkProduct} />
         ) : (
           <>
             <ProductField value={product} onChange={setProduct} check={checkProduct && product === initial?.product} invalid={error?.field === "product"} />
@@ -107,6 +110,7 @@ export function SaleForm({
             <AmountField large label={askAmount ? "How much?" : "Customer paid"} value={amount} onChange={setAmount} invalid={error?.field === "amount"} autoFocus={askAmount} hint={Number(quantity) > 1 ? `Total for all ${quantity} pieces` : undefined} />
           </div>
         )}
+        {!short && <AmountField label="Tag price (optional)" value={tagPrice} onChange={setTagPrice} invalid={error?.field === "tagPrice"} hint="Price on the tag for one piece. Shown as Rate in the book." />}
         {!short && <DateField value={date} onChange={setDate} />}
       </div>
       {error && <ErrorNote>{error.message}</ErrorNote>}

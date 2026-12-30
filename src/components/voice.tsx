@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { addDays, today } from "@/lib/dates";
 import { askedHelp, HELP } from "@/lib/help";
-import { askedSummary } from "@/lib/summary";
+import { askedBook, askedSummary } from "@/lib/summary";
 import { fromDraft, isCertain, type Understood } from "@/lib/understood";
 import { bestVoiceDraft } from "@/lib/voice";
 import { useCatalog } from "./catalog";
@@ -21,8 +21,8 @@ import { Button, Sheet } from "./ui";
 const VoiceContext = createContext<() => void>(() => {});
 export const useVoice = () => useContext(VoiceContext);
 
-/** Everything except a summary, which has its own page. */
-type Shown = Exclude<Understood, { type: "summary" }>;
+/** Everything except the summary and the sales book, which have their own pages. */
+type Shown = Exclude<Understood, { type: "summary" | "book" }>;
 type Heard = { text: string; result: Shown };
 
 const TITLES = { sales: "Check the sale", purchase: "Check the bill", payment: "Check the payment", answer: "Answer", unclear: "Not understood" };
@@ -49,6 +49,8 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
 
   /** The phone reads clear sentences itself. Gemini gets the rest, with the phone as backup. */
   async function read(alternatives: string[]): Promise<Understood> {
+    const book = askedBook(alternatives);
+    if (book) return { type: "book", day: book === "today" ? today() : addDays(today(), -1) };
     const topic = askedHelp(alternatives);
     const help = topic && { type: "answer" as const, sentences: HELP[topic] };
     if (help && topic === "features") return help;
@@ -78,7 +80,10 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       if (turn.current !== mine) return;
       setThinking("");
       if (result.type === "summary") openSummary(result.day);
-      else setHeard({ text, result });
+      else if (result.type === "book") {
+        close();
+        router.push(`/sales?day=${result.day}`);
+      } else setHeard({ text, result });
     });
   }
   function close() {
@@ -160,6 +165,7 @@ function Listening({
             <p>Sell jeans size 30, 400 rupees</p>
             <p>Bought 20 jeans from Sharma, 6,000</p>
             <p>Paid Sharma 5,000 cash</p>
+            <p>Show today&apos;s sale</p>
             <p>Today summary</p>
             <p>Which size sells most?</p>
             <p>What features do you have?</p>

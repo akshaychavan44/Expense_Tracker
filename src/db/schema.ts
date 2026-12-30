@@ -81,6 +81,7 @@ export const suppliers = pgTable("suppliers", {
   openingBalance: money("opening_balance").notNull().default("0"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
+  deletedAt: deletedAt(),
 });
 
 export const sales = pgTable(
@@ -108,6 +109,8 @@ export const saleItems = pgTable(
     quantity: integer("quantity").notNull(),
     /** What the customer actually paid for this line, after bargaining. */
     amount: money("amount").notNull(),
+    /** Price printed on the tag, per piece. Null when it was not mentioned. */
+    tagPrice: money("tag_price"),
   },
   (t) => [
     index("sale_items_sale").on(t.saleId),
@@ -213,6 +216,7 @@ export const supplierBalances = pgView("supplier_balances", {
              where deleted_at is null group by supplier_id) b on b.supplier_id = s.id
   left join (select supplier_id, sum(amount) as total from supplier_payments
              where deleted_at is null group by supplier_id) p on p.supplier_id = s.id
+  where s.deleted_at is null
 `);
 
 /**

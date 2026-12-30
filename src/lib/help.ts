@@ -6,6 +6,7 @@ export const HELP: Record<HelpTopic, string[]> = {
     "Here is what I can do.",
     "Record sales, one or several at a time.",
     "Record bills from suppliers, and payments to them.",
+    "Show each day's sales like a page of your cash memo book.",
     "Keep track of what you owe each supplier.",
     "Count stock for every size, and tell you what is running out.",
     "Read out the summary of a day.",
@@ -17,6 +18,7 @@ export const HELP: Record<HelpTopic, string[]> = {
   sale: [
     "To record a sale, tap the mic and say what you sold and the price.",
     "For example: sell jeans size 30, 400 rupees.",
+    "You can add the tag price: sell shirt 12, tag price 500, sold for 350.",
     "You can say several items together.",
     "Check it, then tap Save. To type instead, tap Add sale on the home screen.",
   ],
@@ -41,8 +43,10 @@ export const HELP: Record<HelpTopic, string[]> = {
     "Use Damaged or Sent back to remove pieces. Sales and bills change the stock by themselves.",
   ],
   edit: [
-    "To correct an entry, tap it in a list, change it, and tap Save changes.",
+    "To correct a sale, bill or payment, tap it in a list, change it, and tap Save changes.",
     "To remove it, tap Delete at the bottom. The totals correct themselves.",
+    "To correct a supplier, open the supplier and tap the pencil.",
+    "To correct a product's name, open Stock and tap the pencil next to it.",
   ],
   summary: [
     "To hear the day's summary, tap the mic and say: today summary.",

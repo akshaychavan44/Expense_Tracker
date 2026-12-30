@@ -14,6 +14,8 @@ export type ItemDraft = {
   size: string;
   quantity: number;
   amount: string | null;
+  /** The price on the tag, when it was said besides what the customer paid. */
+  tagPrice: string | null;
 };
 export type SupplierDraft = {
   supplierId: string | null;
@@ -247,9 +249,11 @@ export function parseVoice(raw: string, catalog: VoiceCatalog): VoiceDraft | nul
     if (named) size = named[0].replace("double xl", "xxl").replace("triple xl", "xxxl");
   }
 
-  const each =
-    take(new RegExp(`\\b(?:at |for )?(?:cur |rs )?${NUM}(?: rupees?| rs)? (?:each|per (?:piece|pc|item|pair)|a piece)\\b`)) ??
-    take(new RegExp(`\\b(?:at )?(?:the )?rate (?:of |is )?(?:cur |rs )?${NUM}(?: rupees?| rs)?\\b`));
+  const tag = supplier
+    ? null
+    : take(new RegExp(`\\b(?:tag price|tag|mrp|m r p|marked price|printed price) (?:is |of )?(?:cur |rs )?${NUM}(?: rupees?| rs)?\\b`));
+  let each = take(new RegExp(`\\b(?:at |for )?(?:cur |rs )?${NUM}(?: rupees?| rs)? (?:each|per (?:piece|pc|item|pair)|a piece)\\b`));
+  const rate = take(new RegExp(`\\b(?:at )?(?:the )?rate (?:of |is )?(?:cur |rs )?${NUM}(?: rupees?| rs)?\\b`));
   let amount = each ? null : takeAmount();
 
   let quantity: number | null = null;
@@ -271,6 +275,10 @@ export function parseVoice(raw: string, catalog: VoiceCatalog): VoiceDraft | nul
   if (!size && loose.length > 0 && Number(loose[0]) <= LARGEST_SIZE) size = loose.shift()!;
   if (amount === null && !each && loose.length > 0) amount = loose.pop()!;
 
+  // "Rate 500, 350" is the tag and the price paid, as in the paper book. A rate alone is per piece.
+  if (rate && amount === null) each ??= rate;
+  const tagPrice = tag ?? (rate && !supplier && each !== rate ? rate : null);
+
   quantity = quantity && quantity > 0 ? quantity : 1;
   if (each) {
     const unit = parseAmount(each[0]);
@@ -285,6 +293,7 @@ export function parseVoice(raw: string, catalog: VoiceCatalog): VoiceDraft | nul
     size: cleanSize(size),
     quantity,
     amount: toAmount(amount),
+    tagPrice: toAmount(tagPrice?.[0] ?? null),
   };
   if (!supplier) return { type: "sale", ...item };
   return { type: "purchase", ...item, ...supplier, billNumber, paidNow, method };

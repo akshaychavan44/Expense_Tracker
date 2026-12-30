@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/db";
 import { addDays, today } from "@/lib/dates";
 import { paymentSchema, purchaseSchema, saleSchema, stockSchema } from "@/lib/schemas";
-import { createSupplier, listProducts, listSuppliers, updateSupplier } from "@/server/catalog";
+import { createSupplier, deleteSupplier, getSupplier, listProducts, listSuppliers, removeStockItem, renameProduct, updateSupplier } from "@/server/catalog";
 import { getDashboard } from "@/server/dashboard";
 import { getLedger } from "@/server/ledger";
 import { createPayment, deletePayment, updatePayment } from "@/server/payments";
@@ -205,4 +205,51 @@ it("adds up the day, the month and the home screen", async () => {
   const home = await getDashboard();
   expect(home).toMatchObject({ sold: "750.50", soldPieces: 3, owed: "1000.00", owedTo: 1, stock: 6 });
   expect(home.activity.map((row) => row.kind)).toEqual(["purchase", "sale", "sale", "sale", "payment"]);
+});
+
+describe("correcting suppliers and products", () => {
+  it("deletes a supplier only when no money is attached", async () => {
+    const { id } = await supplier("Sharma", "500");
+    const entry = payment(id, "100");
+    await createPayment(entry);
+    await expect(deleteSupplier(id)).rejects.toMatchObject({ code: "in_use" });
+    await deletePayment(entry.id);
+    await deleteSupplier(id);
+    expect(await listSuppliers()).toEqual([]);
+    expect(await getSupplier(id)).toBeNull();
+    expect((await getDashboard()).owed).toBe("0.00");
+    await expect(createPayment(payment(id, "1"))).rejects.toMatchObject({ code: "no_supplier" });
+    expect(await balanceOf((await supplier("Sharma", "70")).id)).toBe("70.00");
+  });
+
+  it("renames a product everywhere, but never onto another one", async () => {
+    await createSale(sale({ product: "Genes" }));
+    await createSale(sale({ product: "Shirt" }));
+    const id = (await listProducts()).find((item) => item.name === "Genes")!.id;
+    await expect(renameProduct(id, "shirts")).rejects.toMatchObject({ code: "name_taken" });
+    const gone = sale({ product: "Jeans" });
+    await createSale(gone);
+    await deleteSale(gone.id);
+    await renameProduct(id, "Jeans");
+    expect((await getSalesDay(today())).sales.map((row) => row.product)).toEqual(["Jeans", "Shirt"]);
+  });
+
+  it("removes a wrong stock item, but not one with sales", async () => {
+    await adjustStock(count(5, { product: "Mistake", size: "" }));
+    await removeStockItem("mistake", "");
+    expect(await stockOf("Mistake", "")).toBeUndefined();
+    await adjustStock(count(5));
+    await createSale(sale());
+    await expect(removeStockItem("Jeans", "30")).rejects.toMatchObject({ code: "in_use" });
+    expect(await stockOf("Jeans", "30")).toMatchObject({ quantity: 4 });
+  });
+
+  it("keeps the tag price and the order of the day", async () => {
+    const first = sale({ tagPrice: "500" });
+    await createSale(first);
+    await createSale(sale({ product: "Shirt", tagPrice: "" }));
+    expect((await getSalesDay(today())).sales.map((row) => [row.product, row.tagPrice])).toEqual([["Jeans", "500.00"], ["Shirt", null]]);
+    await updateSale(first.id, { ...first, tagPrice: null });
+    expect((await getSalesDay(today())).sales[0].tagPrice).toBeNull();
+  });
 });

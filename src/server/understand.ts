@@ -26,9 +26,9 @@ export async function understand(heard: string[]): Promise<Understood> {
     throw new AppError(503, "no_ai", "Smart voice did not answer.");
   });
   if (reply.intent !== "question") return fromReply(reply, heard, catalog, today);
-  if (reply.question === "day_summary") {
+  if (reply.question === "day_summary" || reply.question === "day_book") {
     const day = reply.from ?? reply.date ?? today;
-    return { type: "summary", day: isDay(day) && day <= today ? day : today };
+    return { type: reply.question === "day_book" ? "book" : "summary", day: isDay(day) && day <= today ? day : today };
   }
   if (reply.question === "help") return { type: "answer", sentences: HELP[reply.help_topic ?? "features"] };
   return { type: "answer", sentences: await answerQuestion(reply, today) };

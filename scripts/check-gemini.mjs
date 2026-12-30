@@ -10,6 +10,8 @@ const sentences = [
   ["2 jeans size 30 800, 1 shirt size 12 350 and leggings 150"],
   ["sold 3 leggings 75 each"],
   ["sell jeans size 30"],
+  ["shirt 12 rate 500 given for 350"],
+  ["show me the sales page of yesterday"],
   ["bought 10 shirts size 12 for 2000 and 5 jeans size 30 for 1500 from sharma paid 1000 cash"],
   ["gave gupta five thousand by phone pay yesterday"],
   ["which size sells most this month"],

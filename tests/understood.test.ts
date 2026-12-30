@@ -14,7 +14,7 @@ const empty: GeminiReply = {
   date: null, question: "none", help_topic: null, question_product: null, question_size: null, from: null, to: null,
 };
 const line = (product: string, amount: number | null, extra: object = {}) =>
-  ({ product, size: "", quantity: 1, amount, amount_is: "total" as const, ...extra });
+  ({ product, size: "", quantity: 1, amount, tag_price: null, amount_is: "total" as const, ...extra });
 const read = (heard: string, reply: Partial<GeminiReply>) => fromReply({ ...empty, ...reply }, [heard], catalog, TODAY);
 
 describe("checking what Gemini says", () => {
@@ -28,6 +28,11 @@ describe("checking what Gemini says", () => {
     expect(read("sell jeans size 30", { items: [line("Jeans", 400, { size: "30" })] })).toMatchObject({ items: [{ amount: null }] });
     expect(read("sell jeans four fifty", { items: [line("Jeans", 450)] })).toMatchObject({ items: [{ amount: "450.00" }] });
     expect(read("sell jeans", { items: [line("Jeans", -5)] })).toMatchObject({ items: [{ amount: null }] });
+  });
+
+  it("keeps the tag price apart from what was paid", () => {
+    expect(read("sell shirt 12 rate 500 350", { items: [line("Shirt", 350, { tag_price: 500 })] })).toMatchObject({ items: [{ amount: "350.00", tagPrice: "500.00" }] });
+    expect(read("sell shirt 350", { items: [line("Shirt", 350, { tag_price: 500 })] })).toMatchObject({ items: [{ tagPrice: null }] });
   });
 
   it("multiplies a price per piece itself", () => {

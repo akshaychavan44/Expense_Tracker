@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, inArray } from "drizzle-orm";
+import { and, asc, inArray, isNull } from "drizzle-orm";
 import type { Tx } from "@/db";
 import { supplierBalances, suppliers } from "@/db/schema";
 import { formatRupees, fromPaise, toPaise } from "@/lib/money";
@@ -25,7 +25,7 @@ export async function changeBalances(
   const locked = await tx
     .select({ id: suppliers.id, name: suppliers.name })
     .from(suppliers)
-    .where(inArray(suppliers.id, ids))
+    .where(and(inArray(suppliers.id, ids), isNull(suppliers.deletedAt)))
     .orderBy(asc(suppliers.id)) // Always the same order, so two changes cannot deadlock.
     .for("update");
   if (locked.length !== ids.length) {

@@ -70,6 +70,7 @@ it("answers from the records", async () => {
   expect(await ask({ question: "payments_total", supplier: "Sharma" })).toEqual(["You paid Sharma Traders ₹0 today."]);
   expect(await ask({ question: "stock_left", question_product: "Sofa" })).toEqual(["I could not find Sofa in your products."]);
   expect(await ask({ question: "day_summary" })).toEqual({ type: "summary", day: today() });
+  expect(await ask({ question: "day_book", from: addDays(today(), -1) })).toEqual({ type: "book", day: addDays(today(), -1) });
   expect(await ask({ question: "help", help_topic: "backup" })).toEqual(HELP.backup);
   expect(await ask({ question: "help" })).toEqual(HELP.features);
   expect((await ask({ question: "other" }) as string[])[0]).toMatch(/cannot answer/);

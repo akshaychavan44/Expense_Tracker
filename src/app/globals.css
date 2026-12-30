@@ -16,6 +16,10 @@
   --color-payment: #86396a;
   --color-payment-tint: #f6e8f0;
   --color-danger: #b3261e;
+  /* The pink and blue print of the paper cash memo book. */
+  --color-memo-pink: #a82550;
+  --color-memo-tint: #fbe6ec;
+  --color-memo-blue: #3b84b8;
   --font-sans: var(--font-anek), system-ui, sans-serif;
 }
 

@@ -15,6 +15,13 @@
       "when": 1798626504559,
       "tag": "0001_last_backup",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798628175617,
+      "tag": "0002_tag_price_and_supplier_delete",
+      "breakpoints": true
     }
   ]
 }

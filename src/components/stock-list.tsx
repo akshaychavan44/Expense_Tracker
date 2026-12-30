@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Search } from "lucide-react";
+import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { cleanSize, nameKey } from "@/lib/names";
 import type { CatalogSize } from "@/server/catalog";
@@ -19,6 +19,7 @@ export function StockList() {
   const { products } = useCatalog();
   const [query, setQuery] = useState("");
   const [target, setTarget] = useState<Target | null>(null);
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const search = nameKey(query);
   const shown = products
     .filter((product) => nameKey(product.name).includes(search))
@@ -38,8 +39,11 @@ export function StockList() {
           <ul className="space-y-3">
             {shown.map((product) => (
               <li key={product.id} className="rounded-2xl bg-white p-4">
-                <div className="mb-3 flex items-baseline justify-between gap-3">
+                <div className="mb-2 flex items-center gap-1">
                   <h2 className="min-w-0 truncate text-lg font-semibold">{product.name}</h2>
+                  <button type="button" aria-label={`Correct the name ${product.name}`} onClick={() => setRenaming(product)} className="mr-auto grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-denim-tint active:bg-denim-tint">
+                    <Pencil aria-hidden size={17} strokeWidth={1.75} />
+                  </button>
                   {product.sizes.some(known) && (
                     <p className="shrink-0 text-muted">{pieces(product.sizes.filter(known).reduce((sum, size) => sum + size.quantity, 0))}</p>
                   )}
@@ -63,6 +67,7 @@ export function StockList() {
           </ul>
         </>
       )}
+      {renaming && <RenameSheet product={renaming} onClose={() => setRenaming(null)} />}
       {target && <StockSheet target={target} onClose={() => setTarget(null)} />}
     </>
   );
@@ -81,6 +86,7 @@ function StockSheet({ target, onClose }: { target: Target; onClose: () => void }
   const [size, setSize] = useState(target.size);
   const [reason, setReason] = useState<(typeof REASONS)[number]["reason"]>("count");
   const [quantity, setQuantity] = useState("");
+  const [sure, setSure] = useState(false);
   const { save, saving, error, setError } = useSave(onClose);
   const stock = products.find((item) => nameKey(item.name) === nameKey(product))?.sizes.find((item) => item.size === cleanSize(size));
   const title = target.isNew ? "Add to stock" : withSize(target.product, target.size);
@@ -115,6 +121,40 @@ function StockSheet({ target, onClose }: { target: Target; onClose: () => void }
           {(fieldId) => (
             <input id={fieldId} value={quantity} inputMode="numeric" maxLength={6} autoComplete="off" placeholder="0" aria-invalid={error?.field === "quantity" || undefined} onChange={(event) => setQuantity(event.target.value.replace(/\D/g, ""))} className={`${inputClass} money min-h-18 text-4xl`} />
           )}
+        </Field>
+        {error && <ErrorNote>{error.message}</ErrorNote>}
+        <div className="grid grid-cols-2 gap-3">
+          <Button look="quiet" onClick={onClose}>Cancel</Button>
+          <Button type="submit" busy={saving}>Save</Button>
+        </div>
+        {!target.isNew && (
+          <Button look="dangerQuiet" disabled={saving} className="w-full" onClick={() => (sure ? save({ method: "DELETE", url: "/api/stock", body: { product, size }, saved: "Removed from stock" }) : setSure(true))}>
+            <Trash2 aria-hidden size={19} strokeWidth={1.75} /> {sure ? "Tap again to remove" : "Remove from the stock list"}
+          </Button>
+        )}
+      </form>
+    </Sheet>
+  );
+}
+
+function RenameSheet({ product, onClose }: { product: { id: string; name: string }; onClose: () => void }) {
+  const [name, setName] = useState(product.name);
+  const { save, saving, error, setError } = useSave(onClose);
+  return (
+    <Sheet label="Correct the name" onClose={onClose}>
+      <h2 className="text-2xl font-semibold tracking-tight">Correct the name</h2>
+      <p className="mt-1 text-muted">It changes everywhere, also in past sales and bills.</p>
+      <form
+        noValidate
+        className="mt-5 space-y-5"
+        onChange={() => error && setError(null)}
+        onSubmit={(event) => {
+          event.preventDefault();
+          save({ method: "PUT", url: `/api/products/${product.id}`, body: { name }, saved: `Saved: ${name.trim()}` });
+        }}
+      >
+        <Field label="Product name">
+          {(id) => <input id={id} value={name} maxLength={80} autoComplete="off" aria-invalid={error?.field === "name" || undefined} onChange={(event) => setName(event.target.value)} className={inputClass} />}
         </Field>
         {error && <ErrorNote>{error.message}</ErrorNote>}
         <div className="grid grid-cols-2 gap-3">

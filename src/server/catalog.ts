@@ -1,7 +1,17 @@
 import "server-only";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { getDb, type Tx } from "@/db";
-import { products, suppliers, variants, variantStock } from "@/db/schema";
+import {
+  inventoryAdjustments,
+  products,
+  purchaseItems,
+  purchases,
+  saleItems,
+  supplierPayments,
+  suppliers,
+  variants,
+  variantStock,
+} from "@/db/schema";
 import { nameKey } from "@/lib/names";
 import type { SupplierInput } from "@/lib/schemas";
 import { AppError, notFound } from "./errors";
@@ -81,7 +91,7 @@ export async function getCatalog(): Promise<Catalog> {
 }
 
 export async function getSupplier(id: string) {
-  const [row] = await getDb().select().from(suppliers).where(eq(suppliers.id, id));
+  const [row] = await getDb().select().from(suppliers).where(and(eq(suppliers.id, id), isNull(suppliers.deletedAt)));
   return row ?? null;
 }
 
@@ -106,8 +116,75 @@ export async function updateSupplier(id: string, input: SupplierInput): Promise<
     const updated = await tx
       .update(suppliers)
       .set({ ...input, nameKey: key, updatedAt: new Date() })
-      .where(eq(suppliers.id, id))
+      .where(and(eq(suppliers.id, id), isNull(suppliers.deletedAt)))
       .returning({ id: suppliers.id });
     if (updated.length === 0) throw notFound();
+  });
+}
+
+/** Only a supplier without bills or payments can go, so no money ever loses its account. */
+export async function deleteSupplier(id: string): Promise<void> {
+  await getDb().transaction(async (tx) => {
+    const [supplier] = await tx
+      .select()
+      .from(suppliers)
+      .where(and(eq(suppliers.id, id), isNull(suppliers.deletedAt)))
+      .for("update");
+    if (!supplier) throw notFound();
+    const [bill] = await tx.select({ id: purchases.id }).from(purchases)
+      .where(and(eq(purchases.supplierId, id), isNull(purchases.deletedAt))).limit(1);
+    const [payment] = await tx.select({ id: supplierPayments.id }).from(supplierPayments)
+      .where(and(eq(supplierPayments.supplierId, id), isNull(supplierPayments.deletedAt))).limit(1);
+    if (bill || payment) {
+      throw new AppError(409, "in_use", `${supplier.name} still has bills or payments. Delete those first.`);
+    }
+    await tx
+      .update(suppliers)
+      // Frees the name, in case the supplier is added again. A real key never has a "#".
+      .set({ deletedAt: new Date(), nameKey: `${supplier.nameKey}#${id}` })
+      .where(eq(suppliers.id, id));
+  });
+}
+
+export async function renameProduct(id: string, name: string): Promise<void> {
+  const key = nameKey(name);
+  await getDb().transaction(async (tx) => {
+    const [product] = await tx.select().from(products).where(eq(products.id, id)).for("update");
+    if (!product) throw notFound();
+    const [other] = await tx.select().from(products).where(and(eq(products.nameKey, key), ne(products.id, id))).for("update");
+    if (other) {
+      const [used] = await tx
+        .select({ id: variants.id })
+        .from(variants)
+        .innerJoin(variantStock, eq(variantStock.variantId, variants.id))
+        .where(and(eq(variants.productId, other.id), sql`(${variantStock.tracked} = 1 or ${variantStock.quantity} <> 0)`))
+        .limit(1);
+      if (used) throw new AppError(409, "name_taken", `${other.name} is already in your products.`, { field: "name" });
+      // Left over from deleted entries and shown nowhere, so it can give up the name.
+      await tx.update(products).set({ nameKey: `${other.nameKey}#${other.id}` }).where(eq(products.id, other.id));
+    }
+    await tx.update(products).set({ name, nameKey: key }).where(eq(products.id, id));
+  });
+}
+
+/** Takes a wrongly added size out of the stock list. */
+export async function removeStockItem(name: string, size: string): Promise<void> {
+  await getDb().transaction(async (tx) => {
+    const [variant] = await tx
+      .select({ id: variants.id })
+      .from(variants)
+      .innerJoin(products, eq(products.id, variants.productId))
+      .where(and(eq(products.nameKey, nameKey(name)), eq(variants.size, size)))
+      .for("update", { of: variants });
+    if (!variant) throw notFound();
+    const { rows } = await tx.execute<{ used: boolean }>(sql`select
+      exists (select 1 from ${saleItems} i join sales h on h.id = i.sale_id
+              where i.variant_id = ${variant.id} and h.deleted_at is null)
+      or exists (select 1 from ${purchaseItems} i join purchases h on h.id = i.purchase_id
+              where i.variant_id = ${variant.id} and h.deleted_at is null) as used`);
+    if (rows[0].used) {
+      throw new AppError(409, "in_use", "This has sales or bills, so it cannot be removed. Set the count to 0 instead.");
+    }
+    await tx.delete(inventoryAdjustments).where(eq(inventoryAdjustments.variantId, variant.id));
   });
 }

@@ -41,6 +41,10 @@ export const saleSchema = z.object({
   size,
   quantity,
   amount: positiveAmount("Enter the amount the customer paid."),
+  /** Optional: an empty box means the tag price was not noted. */
+  tagPrice: z
+    .union([z.literal("").transform(() => null), z.null(), positiveAmount("Check the tag price.")])
+    .default(null),
 });
 
 export const purchaseSchema = z.object({
@@ -92,6 +96,11 @@ export const stockSchema = z.object({
   message: "Enter the number of pieces.",
   path: ["quantity"],
 });
+
+export const productSchema = z.object({ name: name("Enter the product name.") });
+
+/** Which size to take out of the stock list. */
+export const stockItemSchema = z.object({ product: name("Enter the product name."), size });
 
 export const deleteSchema = z.object({ allowAdvance });
 

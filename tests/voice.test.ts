@@ -39,6 +39,18 @@ describe("speaking a sale", () => {
     expect(parseVoice(text, catalog)).toMatchObject(expected);
   });
 
+  it.each([
+    ["sell shirt size 12 tag price 500 sold for 350", "350.00", "500.00"],
+    ["sell shirt 12 rate 500 350 rupees", "350.00", "500.00"],
+    ["sell shirt 12 rate 500 350", "350.00", "500.00"],
+    ["sell shirt 12 mrp ₹500 for 350", "350.00", "500.00"],
+    ["sold 2 shirts size 12 rate 200", "400.00", null],
+    ["sold 2 shirts size 12 75 each", "150.00", null],
+    ["bought 10 shirts size 12 rate 200 from patel", "2000.00", null],
+  ])("tag price: %s", (text, amount, tagPrice) => {
+    expect(parseVoice(text, catalog)).toMatchObject({ product: "Shirt", size: "12", amount, tagPrice });
+  });
+
   it("does not turn one garment into another", () => {
     expect(parseVoice("sell skirt 200 rupees", catalog)).toMatchObject({ product: "Skirt", productMatch: "new" });
     expect(parseVoice("sell denim shirt 200 rupees", catalog)).toMatchObject({ product: "Denim shirt", productMatch: "new" });

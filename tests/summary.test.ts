@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { askedSummary, summarySentences } from "@/lib/summary";
+import { askedBook, askedSummary, summarySentences } from "@/lib/summary";
 
 it.each([
   ["today summary", "today"],
@@ -14,6 +14,18 @@ it.each([
   ["sell summer set 300 rupees", null],
 ])("%s", (text, expected) => {
   expect(askedSummary([text])).toBe(expected);
+});
+
+it.each([
+  ["today's sale", "today"],
+  ["today sale", "today"],
+  ["show today's book", "today"],
+  ["show me yesterday's sales", "yesterday"],
+  ["today summary", null],
+  ["sale jeans size 30 400", null],
+  ["sell notebook 50", null],
+])("book: %s", (text, expected) => {
+  expect(askedBook([text])).toBe(expected);
 });
 
 it("finds the question in any version of what was heard", () => {
