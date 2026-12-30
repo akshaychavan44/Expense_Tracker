@@ -15,7 +15,7 @@ export async function getSheets(): Promise<Sheet[]> {
   const db = getDb();
   const [sales, bills, items, payments, suppliers, products] = await Promise.all([
     db.execute<{ day: string; product: string; size: string; quantity: number; tag: string | null; amount: string }>(sql`
-      select s.sale_date::text as day, p.name as product, v.size, i.quantity, i.tag_price::text as tag, i.amount::text as amount
+      select s.sale_date::text as day, p.name as product, v.size, i.quantity, coalesce(i.tag_price, v.price)::text as tag, i.amount::text as amount
       from sales s join sale_items i on i.sale_id = s.id
       join product_variants v on v.id = i.variant_id join products p on p.id = v.product_id
       where s.deleted_at is null order by s.sale_date desc, s.created_at desc`),
