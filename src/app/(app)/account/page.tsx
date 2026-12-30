@@ -2,6 +2,7 @@ import { ChevronRight, DatabaseBackup } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LogoutButton } from "@/components/auth-forms";
+import { EmailForm } from "@/components/email-form";
 import { LanguageChoice } from "@/components/language";
 import { VoiceNote } from "@/components/voice-note";
 import { PasswordForm } from "@/components/password-form";
@@ -29,6 +30,10 @@ export default async function AccountPage() {
         <span className="grow">{t("Backup and Excel")}</span>
         <ChevronRight aria-hidden size={20} className="text-muted" />
       </Link>
+      <section className="mb-10">
+        <h2 className="display mb-4 text-2xl">{t("Change email")}</h2>
+        <EmailForm />
+      </section>
       <section className="mb-10">
         <h2 className="display mb-4 text-2xl">{t("Change password")}</h2>
         <PasswordForm username={user.username} />

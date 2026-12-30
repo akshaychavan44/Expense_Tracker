@@ -23,7 +23,7 @@ export function LoginForm({ mode, needsCode = false }: { mode: "login" | "setup"
 
   return (
     <form onSubmit={submit} noValidate className="space-y-5">
-      <Field label="Username">
+      <Field label={setup ? "Username" : "Email or username"}>
         {(id) => <input id={id} name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} aria-invalid={error?.field === "username" || undefined} className={inputClass} />}
       </Field>
       <Field label="Password" hint={setup ? "At least 8 characters. Write it down somewhere safe." : undefined}>
