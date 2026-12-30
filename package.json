@@ -13,6 +13,7 @@
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs"
   },
   "dependencies": {
+    "@vercel/functions": "^4.0.9",
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.97.0",
     "next": "16.5.3",

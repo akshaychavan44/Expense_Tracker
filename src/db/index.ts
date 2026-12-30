@@ -1,4 +1,5 @@
 import "server-only";
+import { attachDatabasePool } from "@vercel/functions";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "./schema";
@@ -14,7 +15,10 @@ function connect(): Db {
   if (!connectionString) {
     throw new Error("DATABASE_URL is not set. Copy .env.example to .env.local.");
   }
-  return drizzle(new Pool({ connectionString, max: 5 }), { schema });
+  const pool = new Pool({ connectionString, max: 5 });
+  // Closes idle connections before Vercel pauses the server. Does nothing elsewhere.
+  attachDatabasePool(pool);
+  return drizzle(pool, { schema });
 }
 
 export function getDb(): Db {

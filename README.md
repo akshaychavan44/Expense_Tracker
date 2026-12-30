@@ -36,8 +36,10 @@ outside this project, because OneDrive syncing would damage a running database.
 - Saying "today summary" lists what was sold and the pieces left now, and reads it aloud.
 - Deleted entries are hidden and left out of totals, but stay in the database (`deleted_at`).
 
-## Going live (Vercel and Neon)
+## The live site (Vercel and Neon)
 
-Set `DATABASE_URL` (Neon pooled), `DATABASE_URL_UNPOOLED` (Neon direct) and `SETUP_CODE` (a secret you
-choose; it is asked for once, when creating the owner login). Run `npm run db:migrate` against Neon
-before the first visit.
+Every push to `main` updates the live site. The build first brings the live database's tables up to
+date, then builds the app (see `vercel.json`).
+
+The Vercel project needs `DATABASE_URL` and `DATABASE_URL_UNPOOLED`, which the Neon integration adds,
+and `SETUP_CODE`, a secret you choose. It is asked for once, when the owner login is created.
