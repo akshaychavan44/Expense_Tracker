@@ -56,7 +56,7 @@ export async function createOwner(username: string, password: string, setupCode:
   await startSession(user.id);
 }
 
-/** Checks a password and slows down guessing. Used for logging in and for changing it. */
+/** Checks a password and slows down guessing. Used for logging in and for changing the login. */
 async function checkPassword(user: typeof users.$inferSelect, password: string, wrong: AppError) {
   const db = getDb();
   if (user.lockedUntil && user.lockedUntil > new Date()) {
@@ -79,7 +79,7 @@ async function checkPassword(user: typeof users.$inferSelect, password: string, 
 
 export async function logIn(username: string, password: string) {
   const [user] = await getDb().select().from(users).where(eq(users.username, username));
-  const wrong = new AppError(401, "wrong_login", "The username or password is not correct.");
+  const wrong = new AppError(401, "wrong_login", "The email, username or password is not correct.");
   if (!user) {
     await hashPassword(password); // Same delay as a real check, so usernames cannot be guessed.
     throw wrong;
@@ -89,7 +89,10 @@ export async function logIn(username: string, password: string) {
 }
 
 /** Needs the current password. Every other device that was logged in is logged out. */
-export async function changePassword(current: string, next: string) {
+async function changeLogin(
+  current: string,
+  change: (user: typeof users.$inferSelect) => Promise<Partial<typeof users.$inferInsert>>,
+) {
   const token = (await cookies()).get(COOKIE)?.value;
   const loggedIn = await getUser();
   if (!token || !loggedIn) throw new AppError(401, "logged_out", "You are logged out. Log in and try again.");
@@ -100,14 +103,26 @@ export async function changePassword(current: string, next: string) {
     current,
     new AppError(400, "wrong_password", "The current password is not correct.", { field: "current" }),
   );
-  const passwordHash = await hashPassword(next);
+  const values = await change(user);
   await db.transaction(async (tx) => {
-    await tx.update(users).set({ passwordHash }).where(eq(users.id, user.id));
+    await tx.update(users).set(values).where(eq(users.id, user.id));
     await tx
       .delete(sessions)
       .where(and(eq(sessions.userId, user.id), ne(sessions.tokenHash, hashToken(token))));
   });
 }
+
+export const changePassword = (current: string, next: string) =>
+  changeLogin(current, async () => ({ passwordHash: await hashPassword(next) }));
+
+/** The email is kept as the username, so it is what the owner types to log in. */
+export const changeEmail = (current: string, next: string) =>
+  changeLogin(current, async (user) => {
+    if (user.username === next) {
+      throw new AppError(400, "same_email", "This is already your login email.", { field: "next" });
+    }
+    return { username: next };
+  });
 
 async function startSession(userId: string) {
   const db = getDb();

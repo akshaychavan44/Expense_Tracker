@@ -11,6 +11,8 @@ it.each([
   ["how to correct a wrong sale", "edit"],
   ["how can I take a backup", "backup"],
   ["how do I change my password", "password"],
+  ["how do I change my email", "password"],
+  ["how do I email the backup", "backup"],
   ["how do I add a sale", "sale"],
   ["how do I pay sharma", "payment"],
   ["how many jeans are left", null],

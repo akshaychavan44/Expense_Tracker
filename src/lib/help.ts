@@ -71,6 +71,7 @@ export const HELP: Record<HelpTopic, string[]> = {
   password: [
     "To change the password, tap the settings icon at the top of the home screen.",
     "Enter the current password, then the new one twice, and tap Change password.",
+    "To change the login email, use Change email on the same page. After that, log in with the new email.",
   ],
 };
 
@@ -86,6 +87,7 @@ const HOW = /\bhow (?:do|can|to|should|does)\b|\bhelp me\b|\bteach me\b|\bshow m
 const WORDS: [HelpTopic, RegExp][] = [
   ["password", /\bpassword\b/],
   ["backup", /\b(back ?up|excel|restore|export)\b/],
+  ["password", /\b(e-?mail|username|login)\b/],
   ["edit", /\b(edit|change|correct|delete|remove|fix|wrong|mistake)\b/],
   ["summary", /\bsummary\b/],
   ["payment", /\b(pay|payment|paid)\b/],

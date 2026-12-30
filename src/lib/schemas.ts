@@ -109,7 +109,7 @@ export const stockItemSchema = z.object({ product: name("Enter the product name.
 export const deleteSchema = z.object({ allowAdvance });
 
 export const loginSchema = z.object({
-  username: z.string().trim().toLowerCase().min(1, "Enter your username.").max(40),
+  username: z.string().trim().toLowerCase().min(1, "Enter your email or username.").max(254),
   password: z.string().min(1, "Enter your password.").max(200),
 });
 
@@ -118,6 +118,18 @@ export const setupSchema = z.object({
   password: z.string().min(8, "Use at least 8 characters for the password.").max(200),
   setupCode: z.string().max(200).default(""),
 });
+
+/** The email is only the name typed to log in. The app never sends anything to it. */
+export const emailSchema = z
+  .object({
+    current: z.string().min(1, "Enter your current password.").max(200),
+    next: z.string().trim().toLowerCase().max(254, "That email is too long.").pipe(z.email("Check the new email.")),
+    repeat: z.string().trim().toLowerCase().max(254),
+  })
+  .refine((value) => value.next === value.repeat, {
+    message: "The two new emails are not the same.",
+    path: ["repeat"],
+  });
 
 export const passwordSchema = z
   .object({
