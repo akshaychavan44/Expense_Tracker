@@ -54,7 +54,7 @@ const backupSchema = z.object({
       id,
       saleDate: day,
       ...lifetime,
-      items: z.array(z.object({ variantId: id, quantity: pieces, amount: money, tagPrice: money.nullable().default(null) })),
+      items: z.array(z.object({ variantId: id, quantity: pieces, amount: money, tagPrice: money.nullable().default(null), cost: money.nullable().default(null) })),
     }),
   ),
   purchases: z.array(
@@ -119,7 +119,7 @@ export async function createBackup(userId: string): Promise<Uint8Array<ArrayBuff
         suppliers: await tx.select().from(suppliers),
         sales: (await tx.select().from(sales)).map((sale) => ({
           ...sale,
-          items: (saleLines.get(sale.id) ?? []).map(({ variantId, quantity, amount, tagPrice }) => ({ variantId, quantity, amount, tagPrice })),
+          items: (saleLines.get(sale.id) ?? []).map(({ variantId, quantity, amount, tagPrice, cost }) => ({ variantId, quantity, amount, tagPrice, cost })),
         })),
         purchases: (await tx.select().from(purchases)).map((bill) => ({
           ...bill,

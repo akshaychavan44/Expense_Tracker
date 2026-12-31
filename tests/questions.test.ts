@@ -5,10 +5,11 @@ import { getDb } from "@/db";
 import { addDays, today } from "@/lib/dates";
 import type { GeminiReply } from "@/lib/gemini";
 import { HELP } from "@/lib/help";
-import { purchaseSchema, saleSchema } from "@/lib/schemas";
+import { purchaseSchema, saleSchema, stockSchema } from "@/lib/schemas";
 import { createSupplier } from "@/server/catalog";
 import { createPurchase } from "@/server/purchases";
 import { createSales, getSalesDay } from "@/server/sales";
+import { adjustStock } from "@/server/stock";
 import { understand } from "@/server/understand";
 
 const empty: GeminiReply = {
@@ -74,6 +75,14 @@ it("answers from the records", async () => {
   expect(await ask({ question: "help", help_topic: "backup" })).toEqual(HELP.backup);
   expect(await ask({ question: "help" })).toEqual(HELP.features);
   expect((await ask({ question: "other" }) as string[])[0]).toMatch(/cannot answer/);
+});
+
+it("tells the profit, and what it leaves out", async () => {
+  expect(await ask({ question: "profit_total" })).toEqual(["4 pieces sold have no cost price, so they are not in the profit."]);
+  await adjustStock(stockSchema.parse({ id: randomUUID(), product: "Jeans", size: "30", reason: "count", quantity: null, cost: "300" }));
+  expect(await ask({ question: "profit_total" })).toEqual(["Profit today: ₹300.", "1 piece sold has no cost price, so it is not in the profit."]);
+  expect(await ask({ question: "profit_total", question_product: "jeans" })).toEqual(["Profit on Jeans today: ₹300."]);
+  expect(await ask({ question: "profit_total", from: "2020-01-01", to: "2020-01-02" })).toEqual([expect.stringMatching(/^Nothing sold from/)]);
 });
 
 it("sends names but no amounts, balances or key in the request body", async () => {

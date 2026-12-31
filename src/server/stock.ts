@@ -1,7 +1,7 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { getDb, type Tx } from "@/db";
-import { inventoryAdjustments, variants, variantStock } from "@/db/schema";
+import { inventoryAdjustments, saleItems, variants, variantStock } from "@/db/schema";
 import type { StockInput } from "@/lib/schemas";
 import { findOrCreateVariant } from "./catalog";
 
@@ -26,7 +26,15 @@ async function adjustOne(tx: Tx, input: StockInput): Promise<void> {
   if (repeat) return;
 
   if (input.price !== undefined) await tx.update(variants).set({ price: input.price }).where(eq(variants.id, variantId));
-  if (input.cost !== undefined) await tx.update(variants).set({ cost: input.cost }).where(eq(variants.id, variantId));
+  if (input.cost !== undefined) {
+    const [before] = await tx.select({ cost: variants.cost }).from(variants).where(eq(variants.id, variantId));
+    // Past sales without a cost take the first one that is known, and keep it when the cost changes again.
+    await tx
+      .update(saleItems)
+      .set({ cost: before.cost ?? input.cost })
+      .where(and(eq(saleItems.variantId, variantId), isNull(saleItems.cost)));
+    await tx.update(variants).set({ cost: input.cost }).where(eq(variants.id, variantId));
+  }
   if (input.quantity === null) return;
 
   let quantityChange = -input.quantity;

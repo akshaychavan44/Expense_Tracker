@@ -7,7 +7,9 @@ import { english, type Translate } from "@/lib/language";
 import { formatRupees, fromPaise, toPaise } from "@/lib/money";
 import { cleanSize, findName } from "@/lib/names";
 import { owedText } from "@/lib/owed";
+import { missingCostText, profitParts } from "@/lib/profit";
 import { listProducts, listSuppliers } from "./catalog";
+import { PROFIT } from "./profit";
 
 const MOST = 5;
 const LOW = 2;
@@ -48,6 +50,18 @@ export async function answerQuestion(reply: GeminiReply, today: string, t: Trans
         ${soldFrom} where ${soldWhere}`);
       const values = { pieces: pieces(rows[0].quantity), product: product ? sized(product.name, size) : "", period, amount: formatRupees(rows[0].amount) };
       return [t(product ? "You sold {pieces} of {product} {period}, for {amount}." : "You sold {pieces} {period}, for {amount}.", values)];
+    }
+    case "profit_total": {
+      const { rows } = await db.execute<{ profit: string | null; missing: number; quantity: number }>(sql`
+        select ${PROFIT}, coalesce(sum(i.quantity), 0)::int as quantity ${soldFrom} where ${soldWhere}`);
+      const { profit, missing, quantity } = rows[0];
+      if (quantity === 0) return [t("Nothing sold {day}.", { day: period })];
+      const missed = missing > 0 ? [missingCostText(missing, t)] : [];
+      if (profit === null) return missed;
+      const { loss, amount } = profitParts(profit);
+      const values = { product: product ? sized(product.name, size) : "", period, amount: formatRupees(amount) };
+      if (product) return [t(loss ? "Loss on {product} {period}: {amount}." : "Profit on {product} {period}: {amount}.", values), ...missed];
+      return [t(loss ? "Loss {period}: {amount}." : "Profit {period}: {amount}.", values), ...missed];
     }
     case "best_products":
     case "best_sizes": {

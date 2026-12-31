@@ -130,6 +130,7 @@ describe("backup", () => {
     for (const entry of good.sales) for (const item of entry.items) delete item.tagPrice;
     for (const supplier of good.suppliers) delete supplier.deletedAt;
     for (const variant of good.variants) { delete variant.price; delete variant.cost; }
+    for (const sale of good.sales) for (const item of sale.items) delete item.cost;
     // A phone may unpack the file by itself.
     await wipe();
     expect(await restoreBackup(Buffer.from(JSON.stringify(good)))).toMatchObject({ sales: 3 });

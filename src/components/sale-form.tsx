@@ -13,7 +13,7 @@ import { useTranslate } from "./language";
 import { pieces } from "./rows";
 import { Button, ErrorNote } from "./ui";
 
-export type SaleValues = { product: string; size: string; quantity: number; amount: string | null; tagPrice?: string | null; date: string };
+export type SaleValues = { product: string; size: string; quantity: number; amount: string | null; tagPrice?: string | null; cost?: string | null; date: string };
 
 function useStockNote(product: string, size: string, quantity: number, editing: boolean) {
   const t = useTranslate();
@@ -71,10 +71,14 @@ export function SaleForm({
   // Null follows the price in Stock, until an amount is typed or was spoken.
   const [typedAmount, setTypedAmount] = useState<string | null>(initial?.amount ? amountForInput(initial.amount) : null);
   const [tagPrice, setTagPrice] = useState(initial?.tagPrice ? amountForInput(initial.tagPrice) : "");
+  /** Only while correcting a sale. Null leaves the cost as it is. */
+  const [typedCost, setTypedCost] = useState<string | null>(null);
   const [date, setDate] = useState(initial?.date ?? today());
   const fromStock = typedAmount === null ? stockTotal(products, product, size, Number(quantity)) : null;
   const amount = typedAmount ?? (fromStock ? amountForInput(fromStock) : "");
   const stockNote = fromStock ? t(Number(quantity) > 1 ? "Stock price {amount} each, total for {n} pieces" : "Stock price {amount}", { amount: formatRupees(stockPrice(products, product, size)!), n: quantity }) : undefined;
+  const sameItem = nameKey(product) === nameKey(initial?.product ?? "") && cleanSize(size) === initial?.size;
+  const cost = sameItem ? initial?.cost : products.find((item) => nameKey(item.name) === nameKey(product))?.sizes.find((item) => item.size === cleanSize(size))?.cost;
   const stock = useStockNote(product, size, Number(quantity), saleId !== undefined);
 
   const { save, saving, error, setError } = useSave(() => {
@@ -98,7 +102,7 @@ export function SaleForm({
         save({
           method: saleId ? "PUT" : "POST",
           url: saleId ? `/api/sales/${saleId}` : "/api/sales",
-          body: { id: saleId ?? id, date, product, size, quantity: Number(quantity), amount, tagPrice },
+          body: { id: saleId ?? id, date, product, size, quantity: Number(quantity), amount, tagPrice, cost: typedCost ?? undefined },
           saved: t("Saved: {what}", { what: `${product.trim()}${parsed ? `, ${formatRupees(parsed)}` : ""}` }),
         });
       }}
@@ -123,6 +127,7 @@ export function SaleForm({
           </div>
         )}
         {!short && <AmountField label="Tag price (optional)" value={tagPrice} onChange={setTagPrice} invalid={error?.field === "tagPrice"} hint="Shown as Rate in the book. Leave it empty to use the Stock price." />}
+        {saleId && <AmountField label="Cost price per piece" value={typedCost ?? (cost ? amountForInput(cost) : "")} onChange={setTypedCost} invalid={error?.field === "cost"} hint="Used only to work out the profit of this sale." />}
         {!short && <DateField value={date} onChange={setDate} />}
       </div>
       {error && <ErrorNote>{error.message}</ErrorNote>}

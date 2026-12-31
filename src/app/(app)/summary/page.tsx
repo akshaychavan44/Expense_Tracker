@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BigMoney } from "@/components/big-money";
+import { ProfitNote, ProfitRow } from "@/components/profit";
 import { ReadAloud } from "@/components/read-aloud";
 import { Rows, withSize } from "@/components/rows";
 import { Empty, PageHeader } from "@/components/ui";
@@ -10,6 +11,7 @@ import { summarySentences } from "@/lib/summary";
 import { requireUser } from "@/server/auth";
 import { getTranslate } from "@/server/language";
 import { listProducts } from "@/server/catalog";
+import { getProfit } from "@/server/profit";
 import { getSalesDay, getSoldItems } from "@/server/sales";
 
 export const metadata: Metadata = { title: "Summary" };
@@ -30,7 +32,7 @@ export default async function SummaryPage({ searchParams }: PageProps<"/summary"
   const { day: asked, read } = await searchParams;
   const now = today();
   const day = typeof asked === "string" && isDay(asked) && asked <= now ? asked : now;
-  const [items, { dayTotal }, products] = await Promise.all([getSoldItems(day), getSalesDay(day), listProducts()]);
+  const [items, { dayTotal }, products, { total: profit }] = await Promise.all([getSoldItems(day), getSalesDay(day), listProducts(), getProfit(day, day)]);
 
   const soldKeys = new Set(items.map((item) => `${item.product}|${item.size}`));
   const others = products
@@ -48,7 +50,9 @@ export default async function SummaryPage({ searchParams }: PageProps<"/summary"
         <p className="meta text-muted">{t("{n} pieces sold", { n: items.reduce((sum, item) => sum + item.sold, 0) })}</p>
         <BigMoney amount={dayTotal} className="mt-2" />
       </div>
-      <ReadAloud key={String(read)} sentences={summarySentences(spokenDay, items, dayTotal, t)} startNow={read !== undefined} />
+      {items.length > 0 && <ProfitRow profit={profit} day={day} t={t} className="mb-3" />}
+      {profit.missing > 0 && <ProfitNote missing={profit.missing} t={t} className="mb-3" />}
+      <ReadAloud key={String(read)} sentences={summarySentences(spokenDay, items, dayTotal, profit, t)} startNow={read !== undefined} />
 
       <section className="mt-8">
         <h2 className="display mb-3 text-2xl">{t("Sold")}</h2>

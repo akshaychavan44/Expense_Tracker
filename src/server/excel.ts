@@ -14,8 +14,9 @@ const date = (day: string) => new Date(`${day}T00:00:00Z`);
 export async function getSheets(): Promise<Sheet[]> {
   const db = getDb();
   const [sales, bills, items, payments, suppliers, products] = await Promise.all([
-    db.execute<{ day: string; product: string; size: string; quantity: number; tag: string | null; amount: string }>(sql`
-      select s.sale_date::text as day, p.name as product, v.size, i.quantity, coalesce(i.tag_price, v.price)::text as tag, i.amount::text as amount
+    db.execute<{ day: string; product: string; size: string; quantity: number; tag: string | null; amount: string; profit: string | null }>(sql`
+      select s.sale_date::text as day, p.name as product, v.size, i.quantity, coalesce(i.tag_price, v.price)::text as tag, i.amount::text as amount,
+             (i.amount - coalesce(i.cost_price, v.cost_price) * i.quantity)::numeric(14,2)::text as profit
       from sales s join sale_items i on i.sale_id = s.id
       join product_variants v on v.id = i.variant_id join products p on p.id = v.product_id
       where s.deleted_at is null order by s.sale_date desc, s.created_at desc`),
@@ -43,8 +44,8 @@ export async function getSheets(): Promise<Sheet[]> {
   return [
     {
       name: "Sales",
-      columns: [["Date", 14], ["Product", 28], ["Size", 12], ["Quantity", 10], ["Rate", 12], ["Amount", 14]],
-      rows: sales.rows.map((row) => [date(row.day), row.product, row.size, row.quantity, row.tag === null ? null : Number(row.tag), Number(row.amount)]),
+      columns: [["Date", 14], ["Product", 28], ["Size", 12], ["Quantity", 10], ["Rate", 12], ["Amount", 14], ["Profit", 14]],
+      rows: sales.rows.map((row) => [date(row.day), row.product, row.size, row.quantity, row.tag === null ? null : Number(row.tag), Number(row.amount), row.profit === null ? null : Number(row.profit)]),
     },
     {
       name: "Suppliers",
