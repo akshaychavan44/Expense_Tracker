@@ -45,6 +45,8 @@ export const saleSchema = z.object({
   tagPrice: z
     .union([z.literal("").transform(() => null), z.null(), positiveAmount("Check the tag price.")])
     .default(null),
+  /** Only when it was typed while correcting a sale. Otherwise the cost comes from Stock. */
+  cost: z.union([z.literal("").transform(() => null), positiveAmount("Check the cost price.")]).optional(),
 });
 
 export const purchaseSchema = z.object({

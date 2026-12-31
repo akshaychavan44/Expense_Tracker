@@ -18,9 +18,9 @@ export type SaleRow = {
   createdAt: string;
 };
 
-async function priceInStock(tx: Tx, variantId: string): Promise<string | null> {
-  const [variant] = await tx.select({ price: variants.price }).from(variants).where(eq(variants.id, variantId));
-  return variant?.price ?? null;
+async function inStock(tx: Tx, variantId: string): Promise<{ price: string | null; cost: string | null }> {
+  const [variant] = await tx.select({ price: variants.price, cost: variants.cost }).from(variants).where(eq(variants.id, variantId));
+  return variant ?? { price: null, cost: null };
 }
 
 async function insertSale(tx: Tx, input: SaleInput): Promise<void> {
@@ -34,10 +34,11 @@ async function insertSale(tx: Tx, input: SaleInput): Promise<void> {
   if (inserted.length === 0) return;
   const variantId = await findOrCreateVariant(tx, input.product, input.size);
   // Kept with the sale, so a later price in Stock does not change the rate in the book.
-  const tagPrice = input.tagPrice ?? (await priceInStock(tx, variantId));
+  // The same goes for the cost and the profit.
+  const { price, cost } = await inStock(tx, variantId);
   await tx
     .insert(saleItems)
-    .values({ saleId: input.id, variantId, quantity: input.quantity, amount: input.amount, tagPrice });
+    .values({ saleId: input.id, variantId, quantity: input.quantity, amount: input.amount, tagPrice: input.tagPrice ?? price, cost: input.cost ?? cost });
 }
 
 export async function createSale(input: SaleInput): Promise<void> {
@@ -63,12 +64,14 @@ export async function updateSale(id: string, input: SaleInput): Promise<void> {
     const [old] = await tx.select().from(saleItems).where(eq(saleItems.saleId, id));
     let tagPrice = input.tagPrice;
     // Corrected to another product or size: a rate that came from Stock must follow it.
-    if (tagPrice && old.variantId !== variantId && tagPrice === old.tagPrice && tagPrice === (await priceInStock(tx, old.variantId))) {
-      tagPrice = await priceInStock(tx, variantId);
+    if (tagPrice && old.variantId !== variantId && tagPrice === old.tagPrice && tagPrice === (await inStock(tx, old.variantId)).price) {
+      tagPrice = (await inStock(tx, variantId)).price;
     }
+    // Not typed: the cost stays, unless this is now another product or size.
+    const cost = input.cost !== undefined ? input.cost : old.variantId === variantId ? old.cost : (await inStock(tx, variantId)).cost;
     await tx
       .update(saleItems)
-      .set({ variantId, quantity: input.quantity, amount: input.amount, tagPrice })
+      .set({ variantId, quantity: input.quantity, amount: input.amount, tagPrice, cost })
       .where(eq(saleItems.saleId, id));
   });
 }
@@ -92,6 +95,7 @@ export async function getSale(id: string) {
       quantity: saleItems.quantity,
       amount: saleItems.amount,
       tagPrice: saleItems.tagPrice,
+      cost: sql<string | null>`coalesce(${saleItems.cost}, ${variants.cost})`,
     })
     .from(sales)
     .innerJoin(saleItems, eq(saleItems.saleId, sales.id))

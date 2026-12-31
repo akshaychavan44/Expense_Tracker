@@ -70,7 +70,7 @@ export const variants = pgTable(
     size: text("size").notNull().default(""),
     /** Selling price of one piece. Null until the shopkeeper enters it. Past sales keep their own amount. */
     price: money("price"),
-    /** What the shop last paid for one piece. Only for the shopkeeper: sales never use it. */
+    /** What the shop last paid for one piece. Only for the shopkeeper: it works out the profit, never the amount of a sale. */
     cost: money("cost_price"),
     createdAt: createdAt(),
   },
@@ -119,12 +119,15 @@ export const saleItems = pgTable(
     amount: money("amount").notNull(),
     /** Price printed on the tag, per piece. Null when it was not mentioned. */
     tagPrice: money("tag_price"),
+    /** What the shop paid for one piece, kept so a later cost does not change past profit. Null until a cost is known. */
+    cost: money("cost_price"),
   },
   (t) => [
     index("sale_items_sale").on(t.saleId),
     index("sale_items_variant").on(t.variantId),
     check("sale_items_quantity", sql`${t.quantity} > 0`),
     check("sale_items_amount", sql`${t.amount} > 0`),
+    check("sale_items_cost_price", sql`${t.cost} > 0`),
   ],
 );
 

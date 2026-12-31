@@ -50,6 +50,7 @@ describe("speaking Marathi", () => {
     expect(askedBook([toEnglish("आजची विक्री दाखवा")])).toBe("today");
     expect(askedBook([toEnglish("कालची विक्री")])).toBe("yesterday");
     expect(askedSummary([toEnglish("आजचा सारांश")])).toBe("today");
+    expect(askedSummary([toEnglish("आजचा नफा किती")])).toBe("today");
     expect(askedHelp([toEnglish("मदत")])).toBe("features");
     expect(askedHelp([toEnglish("तू काय काय करू शकतोस")])).toBe("features");
     expect(askedHelp([toEnglish("विक्री कशी टाकायची")])).toBe("sale");

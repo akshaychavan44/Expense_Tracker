@@ -219,6 +219,27 @@ export const MARATHI: Record<string, string> = {
   "The amount goes back onto what you owe {name}.": "ही रक्कम {name} यांच्या देण्यात परत मिळवली जाईल.",
   "{name} and the old balance are removed. A supplier with bills or payments cannot be deleted.": "{name} आणि जुनी बाकी काढली जाईल. बिले किंवा पेमेंट असलेला पुरवठादार काढता येत नाही.",
 
+  // Profit
+  Profit: "नफा",
+  Loss: "तोटा",
+  "Cost price missing": "खरेदी किंमत नाही",
+  "Previous month": "मागचा महिना",
+  "Next month": "पुढचा महिना",
+  "Each day": "रोजचा हिशोब",
+  "{amount} sold": "{amount} विक्री",
+  "Nothing sold in this month.": "या महिन्यात काही विकले नाही.",
+  "What customers paid, minus the cost price of the pieces sold. Rent and other expenses are not taken off.": "ग्राहकांनी दिलेले पैसे वजा विकलेल्या नगांची खरेदी किंमत. भाडे आणि इतर खर्च वजा केलेले नाहीत.",
+  "Add cost prices in Stock": "स्टॉकमध्ये खरेदी किंमत टाका",
+  "Used only to work out the profit of this sale.": "फक्त या विक्रीचा नफा काढण्यासाठी.",
+  "Profit {amount} rupees.": "नफा {amount} रुपये.",
+  "Loss {amount} rupees.": "तोटा {amount} रुपये.",
+  "Profit {period}: {amount}.": "{period} नफा: {amount}.",
+  "Loss {period}: {amount}.": "{period} तोटा: {amount}.",
+  "Profit on {product} {period}: {amount}.": "{period} {product} वर नफा: {amount}.",
+  "Loss on {product} {period}: {amount}.": "{period} {product} वर तोटा: {amount}.",
+  "{n} piece sold has no cost price, so it is not in the profit.": "विकलेल्या {n} नगाची खरेदी किंमत नाही, म्हणून तो नफ्यात धरलेला नाही.",
+  "{n} pieces sold have no cost price, so they are not in the profit.": "विकलेल्या {n} नगांची खरेदी किंमत नाही, म्हणून ते नफ्यात धरलेले नाहीत.",
+
   // Summary and answers
   Summary: "सारांश",
   "on {day}": "{day} रोजी",

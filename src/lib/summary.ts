@@ -1,5 +1,6 @@
 import { english, type Translate } from "./language";
 import { amountForInput } from "./money";
+import { missingCostText, profitParts, type Profit } from "./profit";
 
 export type SoldItem = {
   product: string;
@@ -14,6 +15,7 @@ const YESTERDAY = /\byesterday/;
 const ASKS = [
   /\b(summary|summery|summaries|some mary|report)\b/,
   /\bwhat\b.*\b(sold|sell|sale|sales|left|remaining)\b/,
+  /^(?!.*\b(month|week|year)\b).*\bprofit\b/,
   /\bhow (much|many)\b.*\b(sold|sell|sale|sales|left|remaining|stock)\b/,
 ];
 
@@ -39,10 +41,15 @@ export function askedBook(alternatives: readonly string[]): "today" | "yesterday
 const MOST_READ = 15;
 
 /** The summary as short sentences, to be read aloud one after another. */
-export function summarySentences(dayName: string, items: readonly SoldItem[], total: string, t: Translate = english): string[] {
+export function summarySentences(dayName: string, items: readonly SoldItem[], total: string, profit: Profit, t: Translate = english): string[] {
   if (items.length === 0) return [t("Nothing sold {day}.", { day: dayName })];
   const count = items.reduce((sum, item) => sum + item.sold, 0);
   const sentences = [t(count === 1 ? "{n} piece sold {day}, for {amount} rupees." : "{n} pieces sold {day}, for {amount} rupees.", { n: count, day: dayName, amount: amountForInput(total) })];
+  if (profit.profit !== null) {
+    const { loss, amount } = profitParts(profit.profit);
+    sentences.push(t(loss ? "Loss {amount} rupees." : "Profit {amount} rupees.", { amount: amountForInput(amount) }));
+  }
+  if (profit.missing > 0) sentences.push(missingCostText(profit.missing, t));
   for (const item of items.slice(0, MOST_READ)) {
     const name = item.size ? `${item.product}, ${t("size {size}", { size: item.size })}` : item.product;
     const left = item.left === null ? t("stock not counted") : item.left === 0 ? t("none left") : t("{n} left", { n: item.left });

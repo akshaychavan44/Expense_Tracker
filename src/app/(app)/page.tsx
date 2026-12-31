@@ -4,15 +4,17 @@ import { BigMoney } from "@/components/big-money";
 import { buttonClass } from "@/components/button-class";
 import { LanguageSwitch } from "@/components/language";
 import { METHOD_NAMES } from "@/components/method-names";
+import { ProfitAmount } from "@/components/profit";
 import { EntryRow, pieces, Rows, withSize } from "@/components/rows";
 import { SpeakButtons } from "@/components/speak-buttons";
 import { Empty } from "@/components/ui";
-import { formatDay, locale, today } from "@/lib/dates";
+import { addDays, formatDay, locale, today } from "@/lib/dates";
 import type { Translate } from "@/lib/language";
 import { formatRupees } from "@/lib/money";
 import { requireUser } from "@/server/auth";
 import { getTranslate } from "@/server/language";
 import { getDashboard, type Activity } from "@/server/dashboard";
+import { getProfit } from "@/server/profit";
 
 const ACTIONS = [
   { href: "/sales/new", label: "Add sale", icon: ShoppingBag, look: "bg-sale-tint" },
@@ -32,7 +34,10 @@ function detail(item: Activity, t: Translate) {
 export default async function HomePage() {
   await requireUser();
   const t = await getTranslate();
-  const home = await getDashboard();
+  const now = today();
+  const yesterday = addDays(now, -1);
+  const [home, { days }] = await Promise.all([getDashboard(), getProfit(yesterday, now)]);
+  const profitOf = (day: string) => days.find((item) => item.day === day) ?? { profit: "0.00", missing: 0 };
   return (
     <>
       {/* Reaches the edges of the screen; the white sheet below slides over it. */}
@@ -60,6 +65,19 @@ export default async function HomePage() {
         <SpeakButtons />
         <Link href="/sales" className={`${buttonClass("quiet")} mt-3 w-full justify-between!`}>
           {t("Open sales book")} <ArrowUpRight aria-hidden size={22} />
+        </Link>
+        <Link href="/profit" className="mt-3 block rounded-2xl bg-sale-tint px-4 py-3.5 hover:brightness-95 active:brightness-95">
+          <span className="flex items-center justify-between font-medium">
+            {t("Profit")} <ArrowUpRight aria-hidden size={18} />
+          </span>
+          <span className="mt-0.5 grid grid-cols-2 gap-3">
+            {[now, yesterday].map((day) => (
+              <span key={day} className="min-w-0">
+                <ProfitAmount profit={profitOf(day)} t={t} className="block text-[clamp(1.1rem,6vw,1.5rem)] leading-8" />
+                <span className="meta block">{formatDay(day, t.language)}</span>
+              </span>
+            ))}
+          </span>
         </Link>
         <div className="mt-3 grid grid-cols-2 gap-3">
           {[
