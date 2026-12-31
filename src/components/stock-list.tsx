@@ -17,6 +17,35 @@ type Target = { product: string; size: string; isNew: boolean };
 
 type Missing = keyof typeof MISSING;
 
+const NOTES: { missing: Missing; one: string; many: string }[] = [
+  { missing: "cost", one: "{n} size has no cost price", many: "{n} sizes have no cost price" },
+  { missing: "price", one: "{n} size has no selling price", many: "{n} sizes have no selling price" },
+  { missing: "count", one: "{n} size is not counted", many: "{n} sizes are not counted" },
+];
+
+/** What all the stock is worth, and which sizes the totals leave out. Tapping a note lists just those sizes. */
+function StockValue({ value, only, onPick }: { value: ReturnType<typeof stockValue>; only: Missing | null; onPick: (missing: Missing | null) => void }) {
+  const t = useTranslate();
+  return (
+    <section aria-label={t("Total cost of stock")} className="mb-4 rounded-2xl bg-white p-4 pt-5 text-center">
+      <h2 className="font-semibold">{t("Total cost of stock")}</h2>
+      {value.cost ? <BigMoney amount={value.cost} className="mt-2" /> : <p className="mt-1 text-muted">{t("Add cost prices to see the total.")}</p>}
+      {value.selling && (
+        <p className="mt-3 text-muted">
+          {t("Total selling value")} <span className="font-semibold text-ink">{formatRupees(value.selling)}</span>
+        </p>
+      )}
+      <p className="meta mt-1 text-muted">{pieces(value.pieces, t)}</p>
+      {NOTES.filter(({ missing }) => value.missing[missing] > 0).map(({ missing, one, many }) => (
+        <button key={missing} type="button" aria-pressed={only === missing} onClick={() => onPick(only === missing ? null : missing)} className="mt-2 flex min-h-12 w-full items-center justify-between gap-3 rounded-xl bg-purchase-tint px-4 py-2 text-left font-medium first-of-type:mt-4 hover:brightness-95 aria-pressed:bg-ink aria-pressed:text-white">
+          {t(value.missing[missing] === 1 ? one : many, { n: value.missing[missing] })}
+          <span className="shrink-0 font-semibold underline underline-offset-4">{t(only === missing ? "Show all" : "Add")}</span>
+        </button>
+      ))}
+    </section>
+  );
+}
+
 export function StockList() {
   const t = useTranslate();
   const { products } = useCatalog();
@@ -86,35 +115,6 @@ export function StockList() {
       {renaming && <RenameSheet product={renaming} onClose={() => setRenaming(null)} />}
       {target && <StockSheet target={target} onClose={() => setTarget(null)} />}
     </>
-  );
-}
-
-const NOTES: { missing: Missing; one: string; many: string }[] = [
-  { missing: "cost", one: "{n} size has no cost price", many: "{n} sizes have no cost price" },
-  { missing: "price", one: "{n} size has no selling price", many: "{n} sizes have no selling price" },
-  { missing: "count", one: "{n} size is not counted", many: "{n} sizes are not counted" },
-];
-
-/** What all the stock is worth, and which sizes the totals leave out. Tapping a note lists just those sizes. */
-function StockValue({ value, only, onPick }: { value: ReturnType<typeof stockValue>; only: Missing | null; onPick: (missing: Missing | null) => void }) {
-  const t = useTranslate();
-  return (
-    <section aria-label={t("Total cost of stock")} className="mb-4 rounded-2xl bg-white p-4 pt-5 text-center">
-      <h2 className="font-semibold">{t("Total cost of stock")}</h2>
-      {value.cost ? <BigMoney amount={value.cost} className="mt-2" /> : <p className="mt-1 text-muted">{t("Add cost prices to see the total.")}</p>}
-      {value.selling && (
-        <p className="mt-3 text-muted">
-          {t("Total selling value")} <span className="font-semibold text-ink">{formatRupees(value.selling)}</span>
-        </p>
-      )}
-      <p className="meta mt-1 text-muted">{pieces(value.pieces, t)}</p>
-      {NOTES.filter(({ missing }) => value.missing[missing] > 0).map(({ missing, one, many }) => (
-        <button key={missing} type="button" aria-pressed={only === missing} onClick={() => onPick(only === missing ? null : missing)} className="mt-2 flex min-h-12 w-full items-center justify-between gap-3 rounded-xl bg-purchase-tint px-4 py-2 text-left font-medium first-of-type:mt-4 hover:brightness-95 aria-pressed:bg-ink aria-pressed:text-white">
-          {t(value.missing[missing] === 1 ? one : many, { n: value.missing[missing] })}
-          <span className="shrink-0 font-semibold underline underline-offset-4">{t(only === missing ? "Show all" : "Add")}</span>
-        </button>
-      ))}
-    </section>
   );
 }
 
