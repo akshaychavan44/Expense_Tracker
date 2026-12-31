@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronRight, DatabaseBackup, HandCoins, Settings2, ShoppingBag, Truck, Users, Volume2 } from "lucide-react";
+import { ArrowUpRight, BookOpen, ChevronRight, DatabaseBackup, HandCoins, Settings2, ShoppingBag, Truck, Users, Volume2 } from "lucide-react";
 import Link from "next/link";
 import { BigMoney } from "@/components/big-money";
 import { buttonClass } from "@/components/button-class";
@@ -115,6 +115,9 @@ export default async function HomePage() {
 
       <Link href="/summary" className={`${buttonClass("quiet")} mt-3 ring-0! w-full`}>
         <Volume2 aria-hidden size={22} strokeWidth={1.75} /> {t("Today's summary")}
+      </Link>
+      <Link href="/guide" className={`${buttonClass("quiet")} mt-3 ring-0! w-full`}>
+        <BookOpen aria-hidden size={22} strokeWidth={1.75} /> {t("How to use this app")}
       </Link>
 
       <section className="mt-8">

@@ -17,6 +17,7 @@ export const HELP: Record<HelpTopic, string[]> = {
     "Answer questions about sales, profit, best sellers, stock and suppliers.",
     "Correct or delete a wrong entry.",
     "Save a backup, and make an Excel file.",
+    "To see how each one is done, tap How to use this app on the home screen.",
     "To learn any of these, ask me how. For example, how do I add a supplier?",
   ],
   sale: [

@@ -56,6 +56,12 @@ Gemini only sorts words into fields or picks a question; all sums come from the 
 that was not spoken is dropped. If Gemini fails, the phone's own reading is used. Each live build
 prints a "Gemini check" with two made-up sentences, to save the Gemini limit for the shop.
 
+## How to use this app
+
+The home screen opens a guide with short practice lessons, in both languages. The lessons are in
+`src/lib/guide.ts` and their pictures in `src/components/guide-scenes.tsx`. Change them when a screen
+or button they show changes. Nothing in a lesson is saved.
+
 ## Backup
 
 The Backup page downloads every record as one file, `khata-backup-<date>.json.gz`. The login is not in
