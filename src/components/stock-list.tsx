@@ -54,15 +54,17 @@ export function StockList() {
                 <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                   {product.sizes.map((size) => (
                     <li key={size.size}>
-                      <button type="button" onClick={() => setTarget({ product: product.name, size: size.size, isNew: false })} className="flex min-h-24 w-full flex-col items-center justify-center rounded-xl px-1 py-2 ring-1 ring-line ring-inset hover:bg-sky-tint active:bg-sky-tint">
+                      <button type="button" onClick={() => setTarget({ product: product.name, size: size.size, isNew: false })} className="flex min-h-24 w-full flex-col items-center justify-center rounded-xl px-2 py-2 ring-1 ring-line ring-inset hover:bg-sky-tint active:bg-sky-tint">
                         <span className="text-muted">{size.size || t("No size")}</span>
                         {known(size) ? (
                           <span className={`money text-xl leading-tight ${size.quantity === 0 ? "text-danger" : ""}`}>{size.quantity === 0 ? t("Finished") : size.quantity}</span>
                         ) : (
                           <span className="leading-tight font-medium text-purchase">{t(size.tracked ? "Count again" : "Not counted")}</span>
                         )}
-                        <span className={size.price ? "font-medium" : "text-sm text-muted"}>{size.price ? formatRupees(size.price) : t("Add price")}</span>
-                        {size.cost && <span className="text-sm text-muted">{t("Cost {amount}", { amount: formatRupees(size.cost) })}</span>}
+                        <span className="mt-1.5 grid w-full gap-0.5 border-t border-line pt-1.5 text-sm">
+                          <PriceLine label="Cost" amount={size.cost} />
+                          <PriceLine label="Sell" amount={size.price} />
+                        </span>
                       </button>
                     </li>
                   ))}
@@ -75,6 +77,17 @@ export function StockList() {
       {renaming && <RenameSheet product={renaming} onClose={() => setRenaming(null)} />}
       {target && <StockSheet target={target} onClose={() => setTarget(null)} />}
     </>
+  );
+}
+
+/** Both prices are always named, so a missing one is easy to see. */
+function PriceLine({ label, amount }: { label: string; amount: string | null }) {
+  const t = useTranslate();
+  return (
+    <span className="flex flex-wrap items-baseline justify-between gap-x-1">
+      <span className="text-muted">{t(label)}</span>
+      <span className={amount ? "font-semibold" : "text-muted"}>{amount ? formatRupees(amount) : "–"}</span>
+    </span>
   );
 }
 
