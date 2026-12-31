@@ -4,7 +4,8 @@ import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { amountForInput, formatRupees } from "@/lib/money";
 import { cleanSize, nameKey } from "@/lib/names";
-import type { CatalogSize } from "@/server/catalog";
+import { known, MISSING, stockValue } from "@/lib/stock-price";
+import { BigMoney } from "./big-money";
 import { useCatalog } from "./catalog";
 import { newId, useSave } from "./client";
 import { AmountField, ProductField, SizeField } from "./fields";
@@ -14,8 +15,36 @@ import { Button, Empty, ErrorNote, Field, inputClass, PageHeader, Sheet } from "
 
 type Target = { product: string; size: string; isNew: boolean };
 
-/** A number is shown only when it can be trusted; otherwise the size needs a count. */
-const known = (size: CatalogSize) => size.tracked && size.quantity >= 0;
+type Missing = keyof typeof MISSING;
+
+const NOTES: { missing: Missing; one: string; many: string }[] = [
+  { missing: "cost", one: "{n} size has no cost price", many: "{n} sizes have no cost price" },
+  { missing: "price", one: "{n} size has no selling price", many: "{n} sizes have no selling price" },
+  { missing: "count", one: "{n} size is not counted", many: "{n} sizes are not counted" },
+];
+
+/** What all the stock is worth, and which sizes the totals leave out. Tapping a note lists just those sizes. */
+function StockValue({ value, only, onPick }: { value: ReturnType<typeof stockValue>; only: Missing | null; onPick: (missing: Missing | null) => void }) {
+  const t = useTranslate();
+  return (
+    <section aria-label={t("Total cost of stock")} className="mb-4 rounded-2xl bg-white p-4 pt-5 text-center">
+      <h2 className="font-semibold">{t("Total cost of stock")}</h2>
+      {value.cost ? <BigMoney amount={value.cost} className="mt-2" /> : <p className="mt-1 text-muted">{t("Add cost prices to see the total.")}</p>}
+      {value.selling && (
+        <p className="mt-3 text-muted">
+          {t("Total selling value")} <span className="font-semibold text-ink">{formatRupees(value.selling)}</span>
+        </p>
+      )}
+      <p className="meta mt-1 text-muted">{pieces(value.pieces, t)}</p>
+      {NOTES.filter(({ missing }) => value.missing[missing] > 0).map(({ missing, one, many }) => (
+        <button key={missing} type="button" aria-pressed={only === missing} onClick={() => onPick(only === missing ? null : missing)} className="mt-2 flex min-h-12 w-full items-center justify-between gap-3 rounded-xl bg-purchase-tint px-4 py-2 text-left font-medium first-of-type:mt-4 hover:brightness-95 aria-pressed:bg-ink aria-pressed:text-white">
+          {t(value.missing[missing] === 1 ? one : many, { n: value.missing[missing] })}
+          <span className="shrink-0 font-semibold underline underline-offset-4">{t(only === missing ? "Show all" : "Add")}</span>
+        </button>
+      ))}
+    </section>
+  );
+}
 
 export function StockList() {
   const t = useTranslate();
@@ -23,9 +52,15 @@ export function StockList() {
   const [query, setQuery] = useState("");
   const [target, setTarget] = useState<Target | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const [picked, setPicked] = useState<Missing | null>(null);
   const search = nameKey(query);
+  const value = stockValue(products.flatMap((product) => product.sizes));
+  // Once the last missing one is filled in, the whole list comes back.
+  const only = picked && value.missing[picked] > 0 ? picked : null;
   const shown = products
     .filter((product) => nameKey(product.name).includes(search))
+    .map((product) => ({ ...product, value: stockValue(product.sizes), sizes: only ? product.sizes.filter(MISSING[only]) : product.sizes }))
+    .filter((product) => !only || product.sizes.length > 0)
     .sort((a, b) => a.name.localeCompare(b.name));
   return (
     <>
@@ -34,6 +69,7 @@ export function StockList() {
         <Empty>No products yet. Add what is on the shelf, or save a purchase and it appears here.</Empty>
       ) : (
         <>
+          <StockValue value={value} only={only} onPick={setPicked} />
           <div className="relative mb-4">
             <Search aria-hidden size={20} className="absolute inset-y-0 left-4 my-auto text-muted" />
             <input type="search" aria-label={t("Find a product")} placeholder={t("Find a product")} value={query} onChange={(event) => setQuery(event.target.value)} className={`${inputClass} pl-12`} />
@@ -47,10 +83,14 @@ export function StockList() {
                   <button type="button" aria-label={t("Correct the name {name}", { name: product.name })} onClick={() => setRenaming(product)} className="mr-auto grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-sky-tint active:bg-sky-tint">
                     <Pencil aria-hidden size={17} strokeWidth={1.75} />
                   </button>
-                  {product.sizes.some(known) && (
-                    <p className="shrink-0 text-muted">{pieces(product.sizes.filter(known).reduce((sum, size) => sum + size.quantity, 0), t)}</p>
-                  )}
+                  {(product.value.pieces > 0 || product.value.missing.count === 0) && <p className="shrink-0 text-muted">{pieces(product.value.pieces, t)}</p>}
                 </div>
+                {product.value.pieces > 0 && product.value.cost && (
+                  <p className="-mt-2 mb-3 text-muted">
+                    {t("Total cost")} <span className="font-semibold text-ink">{formatRupees(product.value.cost)}</span>
+                    {product.value.missing.cost > 0 && <span className="block text-sm">{t(product.value.missing.cost === 1 ? "{n} size not included" : "{n} sizes not included", { n: product.value.missing.cost })}</span>}
+                  </p>
+                )}
                 <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                   {product.sizes.map((size) => (
                     <li key={size.size}>

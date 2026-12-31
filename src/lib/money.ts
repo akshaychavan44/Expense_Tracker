@@ -11,10 +11,15 @@ export function parseAmount(input: string): string | null {
 }
 
 export function toPaise(amount: string): number {
+  const paise = readPaise(amount);
+  if (Math.abs(paise) > MAX_PAISE) throw new Error("Amount is too large.");
+  return paise;
+}
+
+function readPaise(amount: string): number {
   const match = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(amount);
   if (!match) throw new Error(`Not a rupee amount: ${amount}`);
   const paise = Number(match[2]) * 100 + Number((match[3] ?? "").padEnd(2, "0"));
-  if (paise > MAX_PAISE) throw new Error("Amount is too large.");
   return match[1] ? -paise : paise;
 }
 
@@ -24,9 +29,9 @@ export function fromPaise(paise: number): string {
   return paise < 0 ? `-${text}` : text;
 }
 
-/** "125000.00" becomes "₹1,25,000"; paise are shown only when there are any. */
+/** "125000.00" becomes "₹1,25,000"; paise are shown only when there are any. A total may be larger than one saved amount. */
 export function formatRupees(amount: string): string {
-  const paise = toPaise(amount);
+  const paise = readPaise(amount);
   const abs = Math.abs(paise);
   const rupees = new Intl.NumberFormat("en-IN").format(Math.floor(abs / 100));
   const rest = abs % 100 ? `.${String(abs % 100).padStart(2, "0")}` : "";
